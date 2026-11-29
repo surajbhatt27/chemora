@@ -14,6 +14,7 @@ type Props = {
     amountFor: (index: number) => AmountDraft;
     onAmount: (index: number, value: string) => void;
     onUnit: (index: number, unit: Unit) => void;
+    onAux: (index: number, value: string) => void;
 };
 
 export default function AmountInputs({
@@ -21,6 +22,7 @@ export default function AmountInputs({
     amountFor,
     onAmount,
     onUnit,
+    onAux,
 }: Props) {
     return (
         <div className="space-y-3">
@@ -40,11 +42,12 @@ export default function AmountInputs({
                         {rows.map((row) => {
                             const draft = amountFor(row.index);
                             const inputId = `stoichiometry-amount-${row.index}`;
+                            const densityId = `stoichiometry-density-${row.index}`;
 
                             return (
                                 <div
                                     key={row.index}
-                                    className="flex items-center gap-2"
+                                    className="flex flex-wrap items-center gap-2"
                                 >
                                     <label
                                         htmlFor={inputId}
@@ -76,7 +79,35 @@ export default function AmountInputs({
                                     >
                                         <option value="g">g</option>
                                         <option value="mol">mol</option>
+                                        <option value="mL">mL</option>
                                     </select>
+                                    {draft.unit === "mL" && (
+                                        // A volume needs its density; it gets its
+                                        // own line on narrow screens and joins the
+                                        // row from sm upwards.
+                                        <div className="min-w-0 basis-full sm:basis-auto sm:flex-1">
+                                            <div className="flex items-center gap-2 pl-[6.5rem] sm:pl-0">
+                                                <input
+                                                    id={densityId}
+                                                    type="text"
+                                                    inputMode="decimal"
+                                                    aria-label={`Density for ${row.formula} in g/mL`}
+                                                    value={draft.aux.mL ?? ""}
+                                                    onChange={(e) =>
+                                                        onAux(
+                                                            row.index,
+                                                            e.target.value
+                                                        )
+                                                    }
+                                                    placeholder="density"
+                                                    className={`${inputClass} font-mono`}
+                                                />
+                                                <span className="shrink-0 text-xs text-gray-500">
+                                                    g/mL
+                                                </span>
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
                             );
                         })}

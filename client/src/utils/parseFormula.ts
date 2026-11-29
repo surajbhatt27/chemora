@@ -25,6 +25,31 @@ function formatComposition(elements: Record<string, number>): string {
         .join(" + ");
 }
 
+// State labels and hydrate dots are common copy-paste from textbooks, and
+// "Invalid formula" alone reads like a typo. Labels are checked before parsing:
+// lenient parsing would read "H2O(s)" as H2O plus sulfur.
+const STATE_LABEL = /\((?:aq|s|l|g)\)/gi;
+
+function stateLabelMessage(formula: string): string | null {
+    const bare = formula.replace(STATE_LABEL, "");
+
+    if (bare === "" || bare === formula) {
+        return null;
+    }
+
+    return `State labels aren't supported: enter "${bare}" instead of "${formula}".`;
+}
+
+const HYDRATE_DOT = /[·•∙.]\s*\d*\s*H/i;
+
+function invalidMessage(formula: string): string {
+    if (HYDRATE_DOT.test(formula)) {
+        return `Hydrates aren't supported: enter the anhydrous formula on its own, e.g. "CuSO4" instead of "CuSO4·5H2O".`;
+    }
+
+    return `Invalid formula: "${formula}"`;
+}
+
 type Interpretation = ReturnType<typeof getInterpretations>[number];
 
 function distinctCompositions(
@@ -62,6 +87,11 @@ type Resolution =
  */
 function resolveFormula(formula: string): Resolution {
     const clean = formula.replace(/\s+/g, "");
+    const stateError = stateLabelMessage(clean);
+
+    if (stateError !== null) {
+        return { elements: null, error: stateError };
+    }
 
     const strict = getInterpretations(clean, { strictCase: true });
 
@@ -72,7 +102,7 @@ function resolveFormula(formula: string): Resolution {
     const lenient = getInterpretations(clean);
 
     if (!lenient.length) {
-        return { elements: null, error: `Invalid formula: "${formula}"` };
+        return { elements: null, error: invalidMessage(formula) };
     }
 
     const compositions = distinctCompositions(lenient);

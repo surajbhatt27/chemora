@@ -20,6 +20,7 @@ export default function StoichiometryCard() {
         amountFor,
         setAmount,
         setUnit,
+        setAux,
     } = useStoichiometry();
 
     return (
@@ -55,6 +56,7 @@ export default function StoichiometryCard() {
                             amountFor={amountFor}
                             onAmount={setAmount}
                             onUnit={setUnit}
+                            onAux={setAux}
                         />
                     )}
 

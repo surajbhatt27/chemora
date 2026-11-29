@@ -11,7 +11,7 @@ import {
     type StoichiometryResult,
 } from "../utils/stoichiometry";
 
-export type Unit = "g" | "mol";
+export type Unit = "g" | "mol" | "mL";
 
 export type SpeciesRow = {
     index: number;
@@ -22,9 +22,19 @@ export type SpeciesRow = {
 export type AmountDraft = {
     value: string;
     unit: Unit;
+    /** The extra number a unit needs (density for mL), kept per unit so
+     * switching units does not overwrite the other field. */
+    aux: Partial<Record<Unit, string>>;
 };
 
-const DEFAULT_DRAFT: AmountDraft = { value: "", unit: "g" };
+const DEFAULT_DRAFT: AmountDraft = { value: "", unit: "g", aux: {} };
+
+// Blank means "not given", which NaN carries into the core; Number("") is 0.
+function toNumber(text: string | undefined): number {
+    const trimmed = text?.trim() ?? "";
+
+    return trimmed === "" ? Number.NaN : Number(trimmed);
+}
 
 type Parsed = {
     balanced: BalancedEquation | null;
@@ -103,25 +113,48 @@ export function useStoichiometry() {
 
     const setUnit = (index: number, unit: Unit) => updateDraft(index, { unit });
 
+    const setAux = (index: number, value: string) =>
+        setDrafts((current) => {
+            const key = draftKey(parsed.signature, index);
+            const draft = current[key] ?? DEFAULT_DRAFT;
+
+            return {
+                ...current,
+                [key]: {
+                    ...draft,
+                    aux: { ...draft.aux, [draft.unit]: value },
+                },
+            };
+        });
+
     const calculation = useMemo<{
         result: StoichiometryResult | null;
         error: string;
     }>(() => {
         if (!parsed.balanced) return { result: null, error: "" };
 
-        const known: KnownAmount[] = parsed.species.flatMap((row) => {
-            const draft = drafts[draftKey(parsed.signature, row.index)];
+        const known: KnownAmount[] = parsed.species.flatMap(
+            (row): KnownAmount[] => {
+                const draft = drafts[draftKey(parsed.signature, row.index)];
 
-            if (!draft || draft.value.trim() === "") return [];
+                if (!draft || draft.value.trim() === "") return [];
 
-            return [
-                {
-                    index: row.index,
-                    amount: Number(draft.value),
-                    unit: draft.unit,
-                },
-            ];
-        });
+                const amount = Number(draft.value);
+
+                if (draft.unit === "mL") {
+                    return [
+                        {
+                            index: row.index,
+                            amount,
+                            unit: "mL" as const,
+                            density: toNumber(draft.aux.mL),
+                        },
+                    ];
+                }
+
+                return [{ index: row.index, amount, unit: draft.unit }];
+            }
+        );
 
         // An untouched form is not an error; the card renders a prompt instead.
         if (known.length === 0) return { result: null, error: "" };
@@ -156,5 +189,6 @@ export function useStoichiometry() {
         amountFor,
         setAmount,
         setUnit,
+        setAux,
     };
 }

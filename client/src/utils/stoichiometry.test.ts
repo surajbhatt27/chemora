@@ -48,6 +48,42 @@ describe("buildStoichiometry", () => {
     }
   });
 
+  it("converts a volume through its density", () => {
+    // 4.032 mL of water-like density 1 g/mL is 4.032 g H2, i.e. the same run.
+    const byVolume = solve("H2 + O2 -> H2O", [
+      { index: 0, amount: 4.032, unit: "mL", density: 1 },
+    ]);
+    const byMass = solve("H2 + O2 -> H2O", [
+      { index: 0, amount: 4.032, unit: "g" },
+    ]);
+
+    expect(byVolume.extent).toBeCloseTo(byMass.extent, 9);
+    expect(byVolume.species[2].mass).toBeCloseTo(36.03, 6);
+
+    // Twice the density is twice the mass of the same volume.
+    const dense = solve("H2 + O2 -> H2O", [
+      { index: 0, amount: 4.032, unit: "mL", density: 2 },
+    ]);
+
+    expect(dense.extent).toBeCloseTo(2, 9);
+  });
+
+  it("mixes volumes and masses in one equation", () => {
+    const mixed = solve("H2 + O2 -> H2O", [
+      { index: 0, amount: 4.032, unit: "mL", density: 1 },
+      { index: 1, amount: 31.998, unit: "g" },
+    ]);
+
+    const massIn = mixed.species
+      .filter((species) => species.side === "reactant")
+      .reduce((sum, species) => sum + species.mass, 0);
+    const massOut = mixed.species
+      .filter((species) => species.side === "product")
+      .reduce((sum, species) => sum + species.mass, 0);
+
+    expect(massOut).toBeCloseTo(massIn, 6);
+  });
+
   it.each([
     "H2 + O2 -> H2O",
     "N2 + H2 -> NH3",
@@ -194,12 +230,86 @@ describe("buildStoichiometry validation", () => {
     );
   });
 
-  it("rejects zero, negative and non-finite amounts", () => {
-    for (const amount of [0, -1, Number.NaN]) {
+  it("rejects negative and non-numeric amounts", () => {
+    for (const amount of [-1, Number.NaN]) {
       expect(() =>
         buildStoichiometry(balanced, [{ index: 0, amount, unit: "g" }])
       ).toThrow(/greater than 0/);
     }
+  });
+
+  it("treats a zero amount as not provided", () => {
+    expect(() =>
+      buildStoichiometry(balanced, [{ index: 0, amount: 0, unit: "g" }])
+    ).toThrow(/at least one species/);
+
+    const withZero = buildStoichiometry(balanced, [
+      { index: 0, amount: 4.032, unit: "g" },
+      { index: 1, amount: 0, unit: "g" },
+      { index: 2, amount: 0, unit: "mol" },
+    ]);
+    const withoutZero = buildStoichiometry(balanced, [
+      { index: 0, amount: 4.032, unit: "g" },
+    ]);
+
+    expect(withZero).toEqual(withoutZero);
+  });
+
+  it("reads an underflowed amount as not provided", () => {
+    // 1e-400 is below the smallest double and becomes 0, so it is not an
+    // amount; a sole "1e-400" therefore leaves the form untouched.
+    expect(() =>
+      buildStoichiometry(balanced, [
+        { index: 0, amount: 1e-400, unit: "g" },
+      ])
+    ).toThrow(/at least one species/);
+
+    const withUnderflow = buildStoichiometry(balanced, [
+      { index: 0, amount: 4.032, unit: "g" },
+      { index: 1, amount: 1e-400, unit: "mol" },
+    ]);
+    const withoutUnderflow = buildStoichiometry(balanced, [
+      { index: 0, amount: 4.032, unit: "g" },
+    ]);
+
+    expect(withUnderflow).toEqual(withoutUnderflow);
+  });
+
+  it("asks for a density before using a volume", () => {
+    expect(() =>
+      buildStoichiometry(balanced, [
+        { index: 0, amount: 10, unit: "mL", density: Number.NaN },
+      ])
+    ).toThrow(/Enter a density in g\/mL/);
+  });
+
+  it("rejects a non-positive density", () => {
+    for (const density of [0, -1]) {
+      expect(() =>
+        buildStoichiometry(balanced, [
+          { index: 0, amount: 10, unit: "mL", density },
+        ])
+      ).toThrow(/density greater than 0/);
+    }
+  });
+
+  it("refuses a volume whose density overflows", () => {
+    expect(() =>
+      buildStoichiometry(balanced, [
+        { index: 0, amount: 1e308, unit: "mL", density: 10 },
+      ])
+    ).toThrow(/too large/);
+  });
+
+  it("still reads a zero volume as not provided", () => {
+    const withZeroVolume = buildStoichiometry(balanced, [
+      { index: 0, amount: 4.032, unit: "g" },
+      { index: 1, amount: 0, unit: "mL", density: Number.NaN },
+    ]);
+
+    expect(withZeroVolume).toEqual(
+      buildStoichiometry(balanced, [{ index: 0, amount: 4.032, unit: "g" }])
+    );
   });
 
   it("tells an overflowed amount apart from a zero one", () => {
