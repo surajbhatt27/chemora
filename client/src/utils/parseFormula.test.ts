@@ -20,6 +20,31 @@ describe("parseFormulaStrict", () => {
   it("rejects formulas with no valid reading", () => {
     expect(() => parseFormulaStrict("Xx2")).toThrow(/Invalid formula/);
   });
+
+  it("points at a state label instead of calling it invalid", () => {
+    expect(() => parseFormulaStrict("H2O(l)")).toThrow(
+      'State labels aren\'t supported: enter "H2O" instead of "H2O(l)".'
+    );
+    expect(() => parseFormulaStrict("Ca(OH)2(aq)")).toThrow(
+      'State labels aren\'t supported: enter "Ca(OH)2" instead of "Ca(OH)2(aq)".'
+    );
+  });
+
+  it("does not read a (s) state label as sulfur", () => {
+    // Lenient parsing turned "H2O(s)" into H2O plus S (sulfur).
+    expect(() => parseFormulaStrict("H2O(s)")).toThrow(
+      /State labels aren't supported/
+    );
+  });
+
+  it("points at a hydrate instead of calling it invalid", () => {
+    expect(() => parseFormulaStrict("CuSO4·5H2O")).toThrow(
+      /Hydrates aren't supported/
+    );
+    expect(() => parseFormulaStrict("CuSO4.5H2O")).toThrow(
+      /Hydrates aren't supported/
+    );
+  });
 });
 
 describe("readFormula", () => {

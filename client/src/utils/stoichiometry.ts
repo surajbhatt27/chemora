@@ -12,11 +12,9 @@ export type Species = {
   molarMass: number;
 };
 
-export type KnownAmount = {
-  index: number;
-  amount: number;
-  unit: "g" | "mol";
-};
+export type KnownAmount =
+  | { index: number; amount: number; unit: "g" | "mol" }
+  | { index: number; amount: number; unit: "mL"; density: number };
 
 type SpeciesAmount = Species & {
   moles: number;
@@ -74,6 +72,23 @@ function buildSpecies(balanced: BalancedEquation): Species[] {
   });
 }
 
+/**
+ * A volume only becomes an amount through its density, so a density that
+ * cannot be read is its own error rather than a bad amount.
+ */
+function readDensity(density: number): number {
+  // A blank field arrives as NaN, as does text like "abc".
+  if (Number.isNaN(density)) {
+    throw new Error("Enter a density in g/mL to use mL.");
+  }
+
+  if (density <= 0) {
+    throw new Error("Enter a density greater than 0.");
+  }
+
+  return density;
+}
+
 function toMoles(known: KnownAmount, species: Species): number {
   // Overflow ("1e400") is a different mistake from a non-positive amount.
   if (known.amount === Infinity) {
@@ -84,7 +99,17 @@ function toMoles(known: KnownAmount, species: Species): number {
     throw new Error("Enter an amount greater than 0.");
   }
 
-  return known.unit === "mol" ? known.amount : known.amount / species.molarMass;
+  if (known.unit === "mol") return known.amount;
+
+  const grams =
+    known.unit === "mL" ? known.amount * readDensity(known.density) : known.amount;
+
+  // The product of a large volume and a large density overflows too.
+  if (!Number.isFinite(grams)) {
+    throw new Error("That amount is too large to use.");
+  }
+
+  return grams / species.molarMass;
 }
 
 function resolveAmounts(
@@ -126,11 +151,15 @@ export function buildStoichiometry(
 ): StoichiometryResult {
   const species = buildSpecies(balanced);
 
-  if (known.length === 0) {
+  // A zero amount is a field left as "not provided", not a mistake; negative
+  // and non-numeric values still reach toMoles and get refused there.
+  const provided = known.filter((entry) => entry.amount !== 0);
+
+  if (provided.length === 0) {
     throw new Error("Enter an amount for at least one species.");
   }
 
-  const amounts = resolveAmounts(species, known);
+  const amounts = resolveAmounts(species, provided);
   const reactantAmounts = amounts.filter(
     (entry) => entry.species.side === "reactant"
   );

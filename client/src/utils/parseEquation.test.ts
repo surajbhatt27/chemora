@@ -55,4 +55,10 @@ describe("parseEquation", () => {
   it("surfaces ambiguous formulas with the capitalization hint", () => {
     expect(() => parseEquation("co + O2 -> CoO")).toThrow(/Ambiguous formula/);
   });
+
+  it("surfaces the state label hint through the equation", () => {
+    expect(() => parseEquation("2H2O(l) -> 2H2 + O2")).toThrow(
+      /State labels aren't supported/
+    );
+  });
 });
