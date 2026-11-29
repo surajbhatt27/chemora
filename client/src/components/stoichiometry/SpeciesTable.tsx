@@ -3,7 +3,7 @@ import { formatQuantity } from "../../utils/formatQuantity";
 import type { StoichiometryResult } from "../../utils/stoichiometry";
 
 const rowGrid =
-    "grid grid-cols-[1fr_3.25rem_4.25rem] sm:grid-cols-[1fr_3.25rem_4.5rem_5.5rem] gap-x-2 sm:gap-x-3 items-baseline";
+    "grid grid-cols-[1fr_4rem_4.25rem] sm:grid-cols-[1fr_3.25rem_4.5rem_5.5rem] gap-x-2 sm:gap-x-3 items-baseline";
 
 const badgeClass = "text-xs px-1.5 py-0.5 rounded";
 
@@ -65,10 +65,12 @@ export default function SpeciesTable({
                     <span className="hidden sm:block text-right font-mono text-gray-400">
                         {row.coefficient}
                     </span>
-                    <span className="text-right font-mono text-gray-300">
+                    {/* Numbers stay on one line; an exponent would otherwise
+                        break at its hyphen and split the value in two. */}
+                    <span className="text-right font-mono text-gray-300 whitespace-nowrap">
                         {formatQuantity(row.moles)}
                     </span>
-                    <span className="text-right font-mono text-gray-200">
+                    <span className="text-right font-mono text-gray-200 whitespace-nowrap">
                         {formatQuantity(row.mass)}
                     </span>
                 </div>

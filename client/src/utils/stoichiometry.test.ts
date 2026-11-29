@@ -202,6 +202,14 @@ describe("buildStoichiometry validation", () => {
     }
   });
 
+  it("tells an overflowed amount apart from a zero one", () => {
+    expect(() =>
+      buildStoichiometry(balanced, [
+        { index: 0, amount: Number.POSITIVE_INFINITY, unit: "g" },
+      ])
+    ).toThrow(/too large/);
+  });
+
   it("rejects a species that is not in the equation", () => {
     expect(() =>
       buildStoichiometry(balanced, [{ index: 9, amount: 1, unit: "g" }])
