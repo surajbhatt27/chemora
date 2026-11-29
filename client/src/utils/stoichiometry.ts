@@ -18,7 +18,7 @@ export type KnownAmount = {
   unit: "g" | "mol";
 };
 
-export type SpeciesAmount = Species & {
+type SpeciesAmount = Species & {
   moles: number;
   mass: number;
 };
@@ -75,6 +75,11 @@ function buildSpecies(balanced: BalancedEquation): Species[] {
 }
 
 function toMoles(known: KnownAmount, species: Species): number {
+  // Overflow ("1e400") is a different mistake from a non-positive amount.
+  if (known.amount === Infinity) {
+    throw new Error("That amount is too large to use.");
+  }
+
   if (!Number.isFinite(known.amount) || known.amount <= 0) {
     throw new Error("Enter an amount greater than 0.");
   }

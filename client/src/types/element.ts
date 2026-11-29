@@ -1,4 +1,4 @@
-export type ElementCategory =
+type ElementCategory =
     | "alkali metal"
     | "alkaline earth metal"
     | "transition metal"

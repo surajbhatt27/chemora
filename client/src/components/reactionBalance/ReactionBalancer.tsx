@@ -14,9 +14,10 @@ export default function ReactionBalancer() {
         try {
             const { equation, coefficients } = balanceEquation(input);
             setResult(formatEquation(equation, coefficients));
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        } catch (err: any) {
-            setError(err.message);
+        } catch (err) {
+            setError(
+                err instanceof Error ? err.message : "Something went wrong."
+            );
         }
     };
 

@@ -10,7 +10,7 @@ export type ElementShare = {
     percent: number;
 };
 
-export type PercentEntry = {
+type PercentEntry = {
     element: string;
     percent: number;
 };
