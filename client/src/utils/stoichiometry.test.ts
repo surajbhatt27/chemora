@@ -218,11 +218,20 @@ describe("buildStoichiometry validation", () => {
   });
 
   it("surfaces equation errors from the shared pipeline", () => {
-    expect(() => balanceEquation("H2 + O2 -> H2")).toThrow(
+    expect(() => balanceEquation("H2 -> H2O")).toThrow(
       /cannot be balanced/
     );
     expect(() => balanceEquation("caco3 -> CaO + CO2")).toThrow(
       /Ambiguous formula/
+    );
+  });
+
+  it("names a species that appears on both sides", () => {
+    expect(() => balanceEquation("N2 + O2 -> N2 + O2")).toThrow(
+      /N2 appears on both sides of the equation\. Combine or remove it\./
+    );
+    expect(() => balanceEquation("CH4 + O2 -> H2O + CH4")).toThrow(
+      /CH4 appears on both sides/
     );
   });
 });
