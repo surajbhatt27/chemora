@@ -14,7 +14,8 @@ export type Species = {
 
 export type KnownAmount =
   | { index: number; amount: number; unit: "g" | "mol" }
-  | { index: number; amount: number; unit: "mL"; density: number };
+  | { index: number; amount: number; unit: "mL"; density: number }
+  | { index: number; amount: number; unit: "mol/L"; volumeL: number };
 
 type SpeciesAmount = Species & {
   moles: number;
@@ -29,10 +30,18 @@ export type Excess = {
 
 export type Yield = {
   species: Species;
+  /** Exactly what the user typed, so the panel can echo its unit. */
+  actual: { amount: number; unit: KnownAmount["unit"] };
   theoreticalMass: number;
   actualMass: number;
   percent: number;
   overTheoretical: boolean;
+};
+
+type ResolvedAmount = {
+  species: Species;
+  moles: number;
+  entered: { amount: number; unit: KnownAmount["unit"] };
 };
 
 export type StoichiometryResult = {
@@ -73,20 +82,29 @@ function buildSpecies(balanced: BalancedEquation): Species[] {
 }
 
 /**
- * A volume only becomes an amount through its density, so a density that
- * cannot be read is its own error rather than a bad amount.
+ * A unit that is not an amount on its own (mL, mol/L) needs one more positive
+ * number: mL has no mass without its density, and mol/L has no moles without
+ * the volume it is dissolved in. A blank field arrives as NaN, like text.
  */
-function readDensity(density: number): number {
-  // A blank field arrives as NaN, as does text like "abc".
-  if (Number.isNaN(density)) {
-    throw new Error("Enter a density in g/mL to use mL.");
+function readFactor(value: number, missing: string, range: string): number {
+  if (Number.isNaN(value)) {
+    throw new Error(missing);
   }
 
-  if (density <= 0) {
-    throw new Error("Enter a density greater than 0.");
+  if (value <= 0) {
+    throw new Error(range);
   }
 
-  return density;
+  return value;
+}
+
+/** Refuses a conversion whose result overflows a double. */
+function guardOverflow(value: number): number {
+  if (!Number.isFinite(value)) {
+    throw new Error("That amount is too large to use.");
+  }
+
+  return value;
 }
 
 function toMoles(known: KnownAmount, species: Species): number {
@@ -101,21 +119,36 @@ function toMoles(known: KnownAmount, species: Species): number {
 
   if (known.unit === "mol") return known.amount;
 
-  const grams =
-    known.unit === "mL" ? known.amount * readDensity(known.density) : known.amount;
-
-  // The product of a large volume and a large density overflows too.
-  if (!Number.isFinite(grams)) {
-    throw new Error("That amount is too large to use.");
+  if (known.unit === "mol/L") {
+    return guardOverflow(
+      known.amount *
+        readFactor(
+          known.volumeL,
+          "Enter a volume in L to use mol/L.",
+          "Enter a volume greater than 0."
+        )
+    );
   }
 
-  return grams / species.molarMass;
+  const grams =
+    known.unit === "mL"
+      ? guardOverflow(
+          known.amount *
+            readFactor(
+              known.density,
+              "Enter a density in g/mL to use mL.",
+              "Enter a density greater than 0."
+            )
+        )
+      : known.amount;
+
+  return guardOverflow(grams / species.molarMass);
 }
 
 function resolveAmounts(
   species: Species[],
   known: KnownAmount[]
-): { species: Species; moles: number }[] {
+): ResolvedAmount[] {
   const seen = new Set<number>();
 
   return known.map((entry) => {
@@ -133,7 +166,11 @@ function resolveAmounts(
 
     seen.add(entry.index);
 
-    return { species: target, moles: toMoles(entry, target) };
+    return {
+      species: target,
+      moles: toMoles(entry, target),
+      entered: { amount: entry.amount, unit: entry.unit },
+    };
   });
 }
 
@@ -219,6 +256,7 @@ export function buildStoichiometry(
 
         return {
           species: entry.species,
+          actual: entry.entered,
           theoreticalMass,
           actualMass,
           percent,

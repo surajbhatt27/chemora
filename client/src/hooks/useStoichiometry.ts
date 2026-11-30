@@ -11,7 +11,7 @@ import {
     type StoichiometryResult,
 } from "../utils/stoichiometry";
 
-export type Unit = "g" | "mol" | "mL";
+export type Unit = "g" | "mol" | "mL" | "mol/L";
 
 export type SpeciesRow = {
     index: number;
@@ -22,8 +22,8 @@ export type SpeciesRow = {
 export type AmountDraft = {
     value: string;
     unit: Unit;
-    /** The extra number a unit needs (density for mL), kept per unit so
-     * switching units does not overwrite the other field. */
+    /** The extra number a unit needs (density for mL, volume for mol/L),
+     * kept per unit so switching units does not overwrite another field. */
     aux: Partial<Record<Unit, string>>;
 };
 
@@ -58,6 +58,26 @@ function errorMessage(error: unknown) {
 }
 
 const draftKey = (signature: string, index: number) => `${signature}:${index}`;
+
+/** The core's view of one draft, with the extra number its unit needs. */
+function toKnownAmount(index: number, draft: AmountDraft): KnownAmount {
+    const amount = Number(draft.value);
+
+    if (draft.unit === "mL") {
+        return { index, amount, unit: "mL", density: toNumber(draft.aux.mL) };
+    }
+
+    if (draft.unit === "mol/L") {
+        return {
+            index,
+            amount,
+            unit: "mol/L",
+            volumeL: toNumber(draft.aux["mol/L"]),
+        };
+    }
+
+    return { index, amount, unit: draft.unit };
+}
 
 export function useStoichiometry() {
     const [equation, setEquation] = useState("");
@@ -133,28 +153,14 @@ export function useStoichiometry() {
     }>(() => {
         if (!parsed.balanced) return { result: null, error: "" };
 
-        const known: KnownAmount[] = parsed.species.flatMap(
-            (row): KnownAmount[] => {
-                const draft = drafts[draftKey(parsed.signature, row.index)];
+        const known: KnownAmount[] = parsed.species.flatMap((row) => {
+            const draft = drafts[draftKey(parsed.signature, row.index)];
 
-                if (!draft || draft.value.trim() === "") return [];
-
-                const amount = Number(draft.value);
-
-                if (draft.unit === "mL") {
-                    return [
-                        {
-                            index: row.index,
-                            amount,
-                            unit: "mL" as const,
-                            density: toNumber(draft.aux.mL),
-                        },
-                    ];
-                }
-
-                return [{ index: row.index, amount, unit: draft.unit }];
-            }
-        );
+            // Blank means "not provided"; a typed zero is dropped by the core.
+            return draft && draft.value.trim() !== ""
+                ? [toKnownAmount(row.index, draft)]
+                : [];
+        });
 
         // An untouched form is not an error; the card renders a prompt instead.
         if (known.length === 0) return { result: null, error: "" };
