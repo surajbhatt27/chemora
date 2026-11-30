@@ -18,8 +18,15 @@ export default function YieldPanel({ yields }: { yields: Yield[] }) {
                             {toSubscript(entry.species.formula)}
                         </span>
                         <span className="font-mono text-gray-300">
-                            {formatQuantity(entry.actualMass)} g actual /{" "}
-                            {formatQuantity(entry.theoreticalMass)} g theoretical
+                            {entry.actual.unit === "g"
+                                ? `${formatQuantity(entry.actualMass)} g actual`
+                                : `${formatQuantity(
+                                      entry.actual.amount
+                                  )} ${entry.actual.unit} actual (${formatQuantity(
+                                      entry.actualMass
+                                  )} g)`}{" "}
+                            / {formatQuantity(entry.theoreticalMass)} g
+                            theoretical
                         </span>
                     </div>
                     <p className="text-xs text-gray-500">
@@ -28,7 +35,7 @@ export default function YieldPanel({ yields }: { yields: Yield[] }) {
                     {entry.overTheoretical && (
                         <p className="text-xs text-amber-400">
                             More than the theoretical maximum — check the actual
-                            mass.
+                            amount.
                         </p>
                     )}
                 </div>

@@ -9,6 +9,20 @@ const GROUPS: { side: SpeciesRow["side"]; label: string }[] = [
     { side: "product", label: "Products" },
 ];
 
+/** The one extra number a unit needs, else it is not an amount. */
+type ExtraField = {
+    /** Input id suffix and placeholder. */
+    kind: string;
+    /** Sentence-case name for the screen-reader label. */
+    name: string;
+    suffix: string;
+};
+
+const EXTRA_FIELDS: Partial<Record<Unit, ExtraField>> = {
+    mL: { kind: "density", name: "Density", suffix: "g/mL" },
+    "mol/L": { kind: "volume", name: "Volume", suffix: "L" },
+};
+
 type Props = {
     species: SpeciesRow[];
     amountFor: (index: number) => AmountDraft;
@@ -42,7 +56,7 @@ export default function AmountInputs({
                         {rows.map((row) => {
                             const draft = amountFor(row.index);
                             const inputId = `stoichiometry-amount-${row.index}`;
-                            const densityId = `stoichiometry-density-${row.index}`;
+                            const extra = EXTRA_FIELDS[draft.unit];
 
                             return (
                                 <div
@@ -80,30 +94,36 @@ export default function AmountInputs({
                                         <option value="g">g</option>
                                         <option value="mol">mol</option>
                                         <option value="mL">mL</option>
+                                        <option value="mol/L">mol/L</option>
                                     </select>
-                                    {draft.unit === "mL" && (
-                                        // A volume needs its density; it gets its
-                                        // own line on narrow screens and joins the
-                                        // row from sm upwards.
+                                    {extra && (
+                                        // The extra number takes its own line on
+                                        // narrow screens and joins the row from
+                                        // sm upwards.
                                         <div className="min-w-0 basis-full sm:basis-auto sm:flex-1">
                                             <div className="flex items-center gap-2 pl-[6.5rem] sm:pl-0">
                                                 <input
-                                                    id={densityId}
+                                                    id={`stoichiometry-${extra.kind}-${row.index}`}
                                                     type="text"
                                                     inputMode="decimal"
-                                                    aria-label={`Density for ${row.formula} in g/mL`}
-                                                    value={draft.aux.mL ?? ""}
+                                                    aria-label={`${extra.name} for ${row.formula} in ${extra.suffix}`}
+                                                    value={
+                                                        draft.aux[draft.unit] ??
+                                                        ""
+                                                    }
                                                     onChange={(e) =>
                                                         onAux(
                                                             row.index,
                                                             e.target.value
                                                         )
                                                     }
-                                                    placeholder="density"
+                                                    placeholder={
+                                                        extra.kind
+                                                    }
                                                     className={`${inputClass} font-mono`}
                                                 />
                                                 <span className="shrink-0 text-xs text-gray-500">
-                                                    g/mL
+                                                    {extra.suffix}
                                                 </span>
                                             </div>
                                         </div>

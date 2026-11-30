@@ -68,6 +68,24 @@ describe("buildStoichiometry", () => {
     expect(dense.extent).toBeCloseTo(2, 9);
   });
 
+  it("converts a molarity and volume to moles", () => {
+    const byConcentration = solve("H2 + O2 -> H2O", [
+      { index: 0, amount: 0.5, unit: "mol/L", volumeL: 1 },
+    ]);
+    const byMoles = solve("H2 + O2 -> H2O", [
+      { index: 0, amount: 0.5, unit: "mol" },
+    ]);
+
+    expect(byConcentration.extent).toBeCloseTo(byMoles.extent, 9);
+
+    // 2 L of 1 M is 2 mol H2; its coefficient 2 makes the extent 1 mol.
+    const bigger = solve("H2 + O2 -> H2O", [
+      { index: 0, amount: 1, unit: "mol/L", volumeL: 2 },
+    ]);
+
+    expect(bigger.extent).toBeCloseTo(1, 9);
+  });
+
   it("mixes volumes and masses in one equation", () => {
     const mixed = solve("H2 + O2 -> H2O", [
       { index: 0, amount: 4.032, unit: "mL", density: 1 },
@@ -308,6 +326,43 @@ describe("buildStoichiometry validation", () => {
     ]);
 
     expect(withZeroVolume).toEqual(
+      buildStoichiometry(balanced, [{ index: 0, amount: 4.032, unit: "g" }])
+    );
+  });
+
+  it("asks for a volume before using a molarity", () => {
+    expect(() =>
+      buildStoichiometry(balanced, [
+        { index: 0, amount: 1, unit: "mol/L", volumeL: Number.NaN },
+      ])
+    ).toThrow(/Enter a volume in L/);
+  });
+
+  it("rejects a non-positive volume", () => {
+    for (const volumeL of [0, -1]) {
+      expect(() =>
+        buildStoichiometry(balanced, [
+          { index: 0, amount: 1, unit: "mol/L", volumeL },
+        ])
+      ).toThrow(/volume greater than 0/);
+    }
+  });
+
+  it("refuses a molarity whose volume overflows", () => {
+    expect(() =>
+      buildStoichiometry(balanced, [
+        { index: 0, amount: 1e308, unit: "mol/L", volumeL: 10 },
+      ])
+    ).toThrow(/too large/);
+  });
+
+  it("still reads a zero molarity as not provided", () => {
+    const withZeroMolarity = buildStoichiometry(balanced, [
+      { index: 0, amount: 4.032, unit: "g" },
+      { index: 1, amount: 0, unit: "mol/L", volumeL: Number.NaN },
+    ]);
+
+    expect(withZeroMolarity).toEqual(
       buildStoichiometry(balanced, [{ index: 0, amount: 4.032, unit: "g" }])
     );
   });
