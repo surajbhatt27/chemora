@@ -7,6 +7,8 @@ import PeriodicTablePage from "./pages/PeriodicTablePage";
 import UnitConverterPage from "./pages/UnitConverterPage";
 import CompositionPage from "./pages/CompositionPage";
 import StoichiometryPage from "./pages/StoichiometryPage";
+import AcidBasePage from "./pages/AcidBasePage";
+import BufferPage from "./pages/BufferPage";
 
 export default function App() {
   return (
@@ -20,6 +22,8 @@ export default function App() {
         <Route path="/unit-converter" element={<UnitConverterPage />} />
         <Route path="/composition" element={<CompositionPage />} />
         <Route path="/stoichiometry" element={<StoichiometryPage />} />
+        <Route path="/acid-base" element={<AcidBasePage />} />
+        <Route path="/buffer" element={<BufferPage />} />
       </Routes>
     </div>
   );
