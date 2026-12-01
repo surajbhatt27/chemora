@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Hexagon, Scale, FlaskConical, Grid3x3, Repeat, PieChart, Atom } from "lucide-react";
+import { Hexagon, Scale, FlaskConical, Grid3x3, Repeat, PieChart, Atom, Droplet, Beaker } from "lucide-react";
 
 export default function Home() {
     return (
@@ -52,6 +52,34 @@ export default function Home() {
                     </h2>
                     <p className="text-gray-500 text-sm">
                         Calculate molar masses with advanced formula parsing.
+                    </p>
+                </Link>
+
+                <Link
+                    to="/acid-base"
+                    className="block p-6 rounded-lg border border-gray-800 bg-black hover:border-gray-700 hover:bg-gray-900/50 transition-all"
+                >
+                    <Droplet className="w-8 h-8 text-gray-400 mb-3" />
+                    <h2 className="text-lg font-semibold text-white mb-1">
+                        Acid–Base Calculator
+                    </h2>
+                    <p className="text-gray-500 text-sm">
+                        pH, pOH and ion concentrations, plus weak acid and base
+                        equilibrium.
+                    </p>
+                </Link>
+
+                <Link
+                    to="/buffer"
+                    className="block p-6 rounded-lg border border-gray-800 bg-black hover:border-gray-700 hover:bg-gray-900/50 transition-all"
+                >
+                    <Beaker className="w-8 h-8 text-gray-400 mb-3" />
+                    <h2 className="text-lg font-semibold text-white mb-1">
+                        Buffer Calculator
+                    </h2>
+                    <p className="text-gray-500 text-sm">
+                        Henderson–Hasselbalch pH for a weak acid buffer and the
+                        range where it holds.
                     </p>
                 </Link>
 

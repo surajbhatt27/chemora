@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
-import { Hexagon, Menu, X, Scale, FlaskConical, Grid3x3, Repeat, PieChart, Atom } from "lucide-react";
+import { Hexagon, Menu, X, Scale, FlaskConical, Grid3x3, Repeat, PieChart, Atom, Droplet, Beaker } from "lucide-react";
 
 
 export default function Navbar() {
@@ -45,6 +45,30 @@ export default function Navbar() {
                         }
                     >
                         Stoichiometry
+                    </NavLink>
+
+                    <NavLink
+                        to="/acid-base"
+                        className={({ isActive }) =>
+                            `${linkStyle} ${isActive
+                                ? "bg-gray-800 text-white"
+                                : "text-gray-400 hover:bg-gray-900 hover:text-white"
+                            }`
+                        }
+                    >
+                        Acid–Base
+                    </NavLink>
+
+                    <NavLink
+                        to="/buffer"
+                        className={({ isActive }) =>
+                            `${linkStyle} ${isActive
+                                ? "bg-gray-800 text-white"
+                                : "text-gray-400 hover:bg-gray-900 hover:text-white"
+                            }`
+                        }
+                    >
+                        Buffers
                     </NavLink>
 
                     <NavLink
@@ -140,6 +164,34 @@ export default function Navbar() {
                         >
                             <Atom className="w-5 h-5" />
                             Stoichiometry
+                        </NavLink>
+
+                        <NavLink
+                            to="/acid-base"
+                            className={({ isActive }) =>
+                                `${mobileLinkStyle} ${isActive
+                                    ? "bg-gray-800 text-white"
+                                    : "text-gray-400 hover:bg-gray-900 hover:text-white"
+                                }`
+                            }
+                            onClick={() => setIsMenuOpen(false)}
+                        >
+                            <Droplet className="w-5 h-5" />
+                            Acid–Base
+                        </NavLink>
+
+                        <NavLink
+                            to="/buffer"
+                            className={({ isActive }) =>
+                                `${mobileLinkStyle} ${isActive
+                                    ? "bg-gray-800 text-white"
+                                    : "text-gray-400 hover:bg-gray-900 hover:text-white"
+                                }`
+                            }
+                            onClick={() => setIsMenuOpen(false)}
+                        >
+                            <Beaker className="w-5 h-5" />
+                            Buffers
                         </NavLink>
 
                         <NavLink
