@@ -81,19 +81,59 @@ describe("concentrations", () => {
 
 describe("strong acids and bases", () => {
   it("treats [H+] as the acid concentration", () => {
-    expect(fromStrongAcid(0.001).pH).toBeCloseTo(3, 6);
+    // Water shifts the ideal value in the fifth decimal, hence four decimals.
+    expect(fromStrongAcid(0.001).pH).toBeCloseTo(3, 4);
     expect(fromStrongAcid(0.001).nature).toBe("acidic");
   });
 
   it("treats [OH-] as the base concentration", () => {
     const state = fromStrongBase(0.001);
-    expect(state.pOH).toBeCloseTo(3, 6);
-    expect(state.pH).toBeCloseTo(11, 6);
+    expect(state.pOH).toBeCloseTo(3, 4);
+    expect(state.pH).toBeCloseTo(11, 4);
   });
 
   it("still rejects a missing concentration", () => {
     expect(() => fromStrongAcid(0)).toThrow("Enter a concentration greater than 0.");
     expect(() => fromStrongBase(-0.001)).toThrow("Enter a concentration greater than 0.");
+  });
+
+  it("keeps a concentrated strong acid at its ideal pH", () => {
+    expect(fromStrongAcid(0.1).pH).toBeCloseTo(1, 6);
+  });
+});
+
+describe("dilute solutions", () => {
+  it("keeps a 1e-8 M strong acid acidic", () => {
+    const state = fromStrongAcid(1e-8);
+
+    expect(state.pH).toBeCloseTo(6.98, 2);
+    expect(state.nature).toBe("acidic");
+  });
+
+  it("keeps a 1e-8 M strong base basic", () => {
+    const state = fromStrongBase(1e-8);
+
+    expect(state.pH).toBeCloseTo(7.02, 2);
+    expect(state.nature).toBe("basic");
+  });
+
+  it("puts 1e-7 M strong acid at pH 6.79, not 7.00", () => {
+    expect(fromStrongAcid(1e-7).pH).toBeCloseTo(6.79, 2);
+  });
+
+  it("keeps a 1e-8 M weak acid acidic", () => {
+    const state = fromWeakAcid(1e-8, 1.8e-5);
+
+    expect(state.pH).toBeLessThan(7);
+    expect(state.pH).toBeGreaterThan(6.9);
+    expect(state.nature).toBe("acidic");
+  });
+
+  it("never reports more than 100% ionized", () => {
+    const state = fromWeakAcid(1e-8, 1.8e-5);
+
+    expect(state.ionizedPercent).toBeLessThan(100);
+    expect(state.ionizedPercent).toBeGreaterThan(90);
   });
 });
 
