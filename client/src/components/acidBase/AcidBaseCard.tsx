@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { toSubscript } from "../../utils/chem/toSubscript";
 import { formatQuantity } from "../../utils/formatQuantity";
+import { molarityFromMass } from "../../utils/massConcentration";
+import { getMolarMass } from "../../utils/molarMass";
 import {
     WEAK_PRESETS,
     fromHydrogen,
@@ -14,10 +16,20 @@ import {
     type AcidBaseState,
     type WeakResult,
 } from "../../utils/acidBase";
+import {
+    SALT_PRESETS,
+    fromSalt,
+    type SaltPreset,
+} from "../../utils/saltHydrolysis";
 
 type Tab = "convert" | "solution";
 type Given = "pH" | "pOH" | "hydrogen" | "hydroxide";
-type Strength = "strong-acid" | "strong-base" | "weak-acid" | "weak-base";
+type Strength =
+    | "strong-acid"
+    | "strong-base"
+    | "weak-acid"
+    | "weak-base"
+    | "salt";
 
 const inputClass =
     "w-full min-w-0 px-3 py-2 rounded-md border border-gray-700 bg-black text-white placeholder:text-gray-500 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500 transition-colors";
@@ -50,6 +62,7 @@ const STRENGTHS: { id: Strength; label: string }[] = [
     { id: "strong-base", label: "Strong base" },
     { id: "weak-acid", label: "Weak acid" },
     { id: "weak-base", label: "Weak base" },
+    { id: "salt", label: "Salt (hydrolysis)" },
 ];
 
 const CUSTOM = "custom";
@@ -68,7 +81,7 @@ const FROM_GIVEN: Record<Given, (value: number) => AcidBaseState> = {
 };
 
 const SOLVERS: Record<
-    Strength,
+    Exclude<Strength, "salt">,
     (concentration: number, constant: number) => AcidBaseState
 > = {
     "strong-acid": (concentration) => fromStrongAcid(concentration),
@@ -102,21 +115,58 @@ function convert(
 
 function solve(
     strength: Strength,
+    salt: SaltPreset,
     constant: number,
-    input: string
+    concentration: number | null
 ): { result: AcidBaseState | WeakResult | null; error: string } {
-    if (!input.trim()) return { result: null, error: "" };
+    if (concentration === null) return { result: null, error: "" };
 
-    const numeric = Number(input);
-
-    if (!Number.isFinite(numeric)) {
+    if (!Number.isFinite(concentration)) {
         return { result: null, error: "Enter a number for the concentration." };
     }
 
     try {
-        return { result: SOLVERS[strength](numeric, constant), error: "" };
+        const result =
+            strength === "salt"
+                ? fromSalt(salt, concentration)
+                : SOLVERS[strength](concentration, constant);
+
+        return { result, error: "" };
     } catch (error) {
         return { result: null, error: errorMessage(error) };
+    }
+}
+
+/**
+ * Concentration from a weighed mass and volume, so a lab instruction can be
+ * typed in as written. Blank fields give no value rather than an error.
+ */
+function massToMolarity(
+    massText: string,
+    volumeText: string,
+    molarMass: number
+): { molarity: number | null; error: string } {
+    if (!massText.trim() || !volumeText.trim()) {
+        return { molarity: null, error: "" };
+    }
+
+    const mass = Number(massText);
+    const volume = Number(volumeText);
+
+    if (!Number.isFinite(mass) || !Number.isFinite(volume)) {
+        return {
+            molarity: null,
+            error: "Enter a mass and a volume as numbers.",
+        };
+    }
+
+    try {
+        return {
+            molarity: molarityFromMass(mass, volume, molarMass),
+            error: "",
+        };
+    } catch (error) {
+        return { molarity: null, error: errorMessage(error) };
     }
 }
 
@@ -174,10 +224,17 @@ export default function AcidBaseCard() {
 
     const [strength, setStrength] = useState<Strength>("weak-acid");
     const [presetId, setPresetId] = useState("acetic-acid");
+    const [saltId, setSaltId] = useState(SALT_PRESETS[0].id);
     const [constantText, setConstantText] = useState("");
     const [concentration, setConcentration] = useState("");
+    const [concentrationMode, setConcentrationMode] = useState<
+        "molar" | "mass"
+    >("molar");
+    const [massText, setMassText] = useState("");
+    const [volumeText, setVolumeText] = useState("");
 
     const isWeak = strength === "weak-acid" || strength === "weak-base";
+    const isSalt = strength === "salt";
     const isBase = strength === "strong-base" || strength === "weak-base";
 
     const presets = WEAK_PRESETS.filter(
@@ -190,8 +247,28 @@ export default function AcidBaseCard() {
     const constant =
         selectedId === CUSTOM ? Number(constantText) : preset.constant;
 
+    const salt = SALT_PRESETS.find((entry) => entry.id === saltId) ?? SALT_PRESETS[0];
+
+    // Mass entry needs a formula, so only presets and salts offer it.
+    const formula = isSalt
+        ? salt.formula
+        : isWeak && selectedId !== CUSTOM
+          ? preset.formula
+          : null;
+    const molarMass = formula ? getMolarMass(formula) : 0;
+    const useMass = concentrationMode === "mass" && molarMass > 0;
+    const weighed = useMass
+        ? massToMolarity(massText, volumeText, molarMass)
+        : null;
+    const weighedMolarity = weighed?.molarity ?? null;
+    const concentrationValue = useMass
+        ? weighedMolarity
+        : concentration.trim()
+          ? Number(concentration)
+          : null;
+
     const conversion = convert(given, value);
-    const solution = solve(strength, constant, concentration);
+    const solution = solve(strength, salt, constant, concentrationValue);
 
     const givenOption = GIVEN.find((option) => option.id === given) ?? GIVEN[0];
 
@@ -203,7 +280,7 @@ export default function AcidBaseCard() {
                 </h1>
                 <p className="text-gray-400 text-sm mb-5">
                     Convert between pH, pOH and ion concentrations, or solve a
-                    strong or weak acid/base solution.
+                    strong or weak acid/base solution, including its salts.
                 </p>
 
                 <div className="grid grid-cols-2 gap-2 mb-6 border-b border-gray-800 pb-3">
@@ -372,27 +449,140 @@ export default function AcidBaseCard() {
                             </>
                         )}
 
+                        {isSalt && (
+                            <div>
+                                <label
+                                    htmlFor="acid-base-salt"
+                                    className="block text-xs font-medium text-gray-500 mb-1"
+                                >
+                                    Salt
+                                </label>
+                                <select
+                                    id="acid-base-salt"
+                                    value={saltId}
+                                    onChange={(e) => setSaltId(e.target.value)}
+                                    className={selectClass}
+                                >
+                                    {SALT_PRESETS.map((entry) => (
+                                        <option key={entry.id} value={entry.id}>
+                                            {entry.name} (
+                                            {toSubscript(entry.formula)})
+                                        </option>
+                                    ))}
+                                </select>
+                                <p className="mt-1 text-xs text-gray-500">
+                                    {salt.kind === "acid"
+                                        ? "Salt of a weak acid, so the solution is basic."
+                                        : salt.kind === "base"
+                                          ? "Salt of a weak base, so the solution is acidic."
+                                          : "Both ions hydrolyse, so the pH stays near 7 at any concentration."}
+                                </p>
+                            </div>
+                        )}
+
                         <div>
-                            <label
-                                htmlFor="acid-base-concentration"
-                                className="block text-xs font-medium text-gray-500 mb-1"
-                            >
-                                Concentration (mol/L)
-                            </label>
-                            <input
-                                id="acid-base-concentration"
-                                type="text"
-                                inputMode="decimal"
-                                value={concentration}
-                                onChange={(e) => setConcentration(e.target.value)}
-                                placeholder="e.g. 0.1"
-                                className={inputClass}
-                            />
+                            <div className="flex items-center justify-between gap-2 mb-1">
+                                <label
+                                    htmlFor={
+                                        useMass
+                                            ? "acid-base-mass"
+                                            : "acid-base-concentration"
+                                    }
+                                    className="block text-xs font-medium text-gray-500"
+                                >
+                                    {useMass
+                                        ? "Amount dissolved"
+                                        : "Concentration (mol/L)"}
+                                </label>
+                                {molarMass > 0 && (
+                                    <div className="flex gap-1">
+                                        {(["molar", "mass"] as const).map(
+                                            (mode) => (
+                                                <button
+                                                    key={mode}
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setConcentrationMode(mode)
+                                                    }
+                                                    className={`px-2 py-0.5 rounded text-xs transition-colors ${
+                                                        concentrationMode === mode
+                                                            ? "bg-gray-700 text-white"
+                                                            : "text-gray-500 hover:bg-gray-900 hover:text-white"
+                                                    }`}
+                                                >
+                                                    {mode === "molar"
+                                                        ? "mol/L"
+                                                        : "mass"}
+                                                </button>
+                                            )
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+
+                            {useMass ? (
+                                <div className="space-y-2">
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <div className="relative">
+                                            <input
+                                                id="acid-base-mass"
+                                                type="text"
+                                                inputMode="decimal"
+                                                value={massText}
+                                                onChange={(e) =>
+                                                    setMassText(e.target.value)
+                                                }
+                                                placeholder="e.g. 8.2"
+                                                aria-label="Mass in grams"
+                                                className={`${inputClass} pr-8`}
+                                            />
+                                            <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-gray-500">
+                                                g
+                                            </span>
+                                        </div>
+                                        <div className="relative">
+                                            <input
+                                                id="acid-base-volume"
+                                                type="text"
+                                                inputMode="decimal"
+                                                value={volumeText}
+                                                onChange={(e) =>
+                                                    setVolumeText(e.target.value)
+                                                }
+                                                placeholder="e.g. 500"
+                                                aria-label="Volume in millilitres"
+                                                className={`${inputClass} pr-10`}
+                                            />
+                                            <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-gray-500">
+                                                mL
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <p className="text-xs text-gray-500">
+                                        {`${toSubscript(formula ?? "")}: ${formatQuantity(molarMass, 2)} g/mol`}
+                                        {weighedMolarity !== null
+                                            ? ` — ${formatQuantity(weighedMolarity, 4)} mol/L`
+                                            : ""}
+                                    </p>
+                                </div>
+                            ) : (
+                                <input
+                                    id="acid-base-concentration"
+                                    type="text"
+                                    inputMode="decimal"
+                                    value={concentration}
+                                    onChange={(e) =>
+                                        setConcentration(e.target.value)
+                                    }
+                                    placeholder="e.g. 0.1"
+                                    className={inputClass}
+                                />
+                            )}
                         </div>
 
-                        {solution.error && (
+                        {(weighed?.error || solution.error) && (
                             <div className="px-3 py-2 rounded-md bg-red-950/50 border border-red-800 text-red-400 text-sm">
-                                {solution.error}
+                                {weighed?.error || solution.error}
                             </div>
                         )}
 
@@ -404,7 +594,7 @@ export default function AcidBaseCard() {
                                             solution.result.ionizedPercent,
                                             2
                                         )}
-                                        % ionized —{" "}
+                                        % {isSalt ? "hydrolysed" : "ionized"} —{" "}
                                         {solution.result.approximationValid
                                             ? "low enough for the √(K·C) shortcut."
                                             : "above 5%, so only the exact quadratic solution is reliable."}

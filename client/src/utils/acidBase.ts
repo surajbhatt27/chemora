@@ -77,26 +77,48 @@ export function fromHydroxide(value: number): AcidBaseState {
   return stateFromHydrogen(KW / hydroxide);
 }
 
-/** Strong monoprotic acid: [H⁺] equals the concentration. */
+/**
+ * Strong monoprotic acid: [H⁺] = C + Kw / [H⁺], so water is included.
+ * Without that term a 1e-8 M acid would come out basic.
+ */
 export function fromStrongAcid(concentration: number): AcidBaseState {
-  return fromHydrogen(concentration);
+  const c = positive(concentration, CONCENTRATION_ERROR);
+  return stateFromHydrogen((c + Math.sqrt(c * c + 4 * KW)) / 2);
 }
 
-/** Strong monoprotic base: [OH⁻] equals the concentration. */
+/** Strong monoprotic base: the same charge balance in [OH⁻]. */
 export function fromStrongBase(concentration: number): AcidBaseState {
-  return fromHydroxide(concentration);
+  const c = positive(concentration, CONCENTRATION_ERROR);
+  const hydroxide = (c + Math.sqrt(c * c + 4 * KW)) / 2;
+  return stateFromHydrogen(KW / hydroxide);
 }
 
 /**
- * Ionized amount x from x² + Kx − KC = 0.
- * The rationalised root avoids subtracting two nearly equal numbers when K is
- * tiny, which is exactly the weak-acid case this is for.
+ * [H⁺] for a weak acid (or [OH⁻] for a weak base) from the charge balance,
+ * water included: x³ + Kx² − (Kw + KC)x − K·Kw = 0.
+ * The quadratic drops the water terms, which is what turns a dilute acid basic.
+ * The left side is negative at 0, has one positive root, and the strong-acid
+ * value is always above that root, so bisection on that bracket is safe.
  */
-function ionizedAmount(concentration: number, constant: number): number {
-  return (
-    (2 * constant * concentration) /
-    (constant + Math.sqrt(constant * constant + 4 * constant * concentration))
-  );
+function weakConcentration(concentration: number, constant: number): number {
+  const balance = (x: number) =>
+    x * x * x +
+    constant * x * x -
+    (KW + concentration * constant) * x -
+    constant * KW;
+
+  let low = 0;
+  let high =
+    (concentration + Math.sqrt(concentration * concentration + 4 * KW)) / 2;
+
+  for (let step = 0; step < 100; step += 1) {
+    const mid = (low + high) / 2;
+
+    if (balance(mid) < 0) low = mid;
+    else high = mid;
+  }
+
+  return (low + high) / 2;
 }
 
 /**
@@ -106,12 +128,14 @@ function ionizedAmount(concentration: number, constant: number): number {
 export function fromWeakAcid(concentration: number, ka: number): WeakResult {
   const c = positive(concentration, CONCENTRATION_ERROR);
   const k = positive(ka, CONSTANT_ERROR);
-  const hydrogen = ionizedAmount(c, k);
+  const hydrogen = weakConcentration(c, k);
+  // [A⁻] = [H⁺] − [OH⁻], so water can never push the fraction past 100%.
+  const dissociated = hydrogen - KW / hydrogen;
 
   return {
     ...stateFromHydrogen(hydrogen),
-    ionizedPercent: (hydrogen / c) * 100,
-    approximationValid: hydrogen / c <= APPROXIMATION_LIMIT,
+    ionizedPercent: (dissociated / c) * 100,
+    approximationValid: dissociated / c <= APPROXIMATION_LIMIT,
   };
 }
 
@@ -119,12 +143,13 @@ export function fromWeakAcid(concentration: number, ka: number): WeakResult {
 export function fromWeakBase(concentration: number, kb: number): WeakResult {
   const c = positive(concentration, CONCENTRATION_ERROR);
   const k = positive(kb, CONSTANT_ERROR);
-  const hydroxide = ionizedAmount(c, k);
+  const hydroxide = weakConcentration(c, k);
+  const protonated = hydroxide - KW / hydroxide;
 
   return {
     ...stateFromHydrogen(KW / hydroxide),
-    ionizedPercent: (hydroxide / c) * 100,
-    approximationValid: hydroxide / c <= APPROXIMATION_LIMIT,
+    ionizedPercent: (protonated / c) * 100,
+    approximationValid: protonated / c <= APPROXIMATION_LIMIT,
   };
 }
 
