@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { WEAK_PRESETS } from "./acidBase";
 import {
+    AMPHIPROTIC_DRIFT_LIMIT,
     SALT_PRESETS,
+    amphiproticDrift,
     fromSalt,
     type SaltPreset,
     type SingleIonSalt,
@@ -15,10 +17,17 @@ function salt(id: string): SaltPreset {
     return found;
 }
 
+// Carbonic acid's salt is amphiprotic, so it is not a plain conjugate salt.
+const CONJUGATE_PRESETS = WEAK_PRESETS.filter(
+    (entry) => entry.id !== "carbonic-acid"
+);
+
 function singleIon(id: string): SingleIonSalt {
     const found = salt(id);
 
-    if (found.kind === "both") throw new Error(`Not a single-ion salt: ${id}`);
+    if (found.kind !== "acid" && found.kind !== "base") {
+        throw new Error(`Not a single-ion salt: ${id}`);
+    }
 
     return found;
 }
@@ -27,16 +36,17 @@ describe("salt presets", () => {
     it("has a salt for every weak acid and base preset", () => {
         const ids = SALT_PRESETS.map((entry) => entry.id);
 
-        for (const preset of WEAK_PRESETS) {
+        for (const preset of CONJUGATE_PRESETS) {
             expect(ids).toContain(`salt-${preset.id}`);
         }
 
-        // The nine conjugate salts plus carbonate and ammonium acetate.
-        expect(SALT_PRESETS).toHaveLength(WEAK_PRESETS.length + 2);
+        // The eight plain conjugate salts plus bicarbonate, the two phosphate
+        // salts, carbonate and ammonium acetate.
+        expect(SALT_PRESETS).toHaveLength(WEAK_PRESETS.length + 4);
     });
 
     it("keeps the conjugate constant from its parent preset", () => {
-        for (const preset of WEAK_PRESETS) {
+        for (const preset of CONJUGATE_PRESETS) {
             const entry = singleIon(`salt-${preset.id}`);
 
             expect(entry.kind).toBe(preset.kind);
@@ -117,6 +127,47 @@ describe("fromSalt", () => {
         expect(state.nature).toBe("basic");
     });
 
+    it("treats bicarbonate as amphiprotic, not as first-stage hydrolysis", () => {
+        // ½(pKa1 + pKa2) = ½(6.37 + 10.33) = 8.35, not the 9.68 that Kw/Ka1
+        // would give by pretending HCO₃⁻ only acts as a base.
+        const state = fromSalt(salt("salt-bicarbonate"), 0.1);
+
+        expect(state.pH).toBeCloseTo(8.35, 2);
+        expect(state.nature).toBe("basic");
+        expect("ionizedPercent" in state).toBe(false);
+    });
+
+    it("holds an amphiprotic salt's pH steady at ordinary concentrations", () => {
+        const concentrated = fromSalt(salt("salt-bicarbonate"), 0.1);
+        const dilute = fromSalt(salt("salt-bicarbonate"), 0.01);
+
+        expect(Math.abs(dilute.pH - concentrated.pH)).toBeLessThan(0.01);
+        expect(concentrated.pH).toBeGreaterThan(7);
+        expect(concentrated.pH).toBeLessThan(9);
+    });
+
+    it("treats the phosphate salts as amphiprotic", () => {
+        // ½(pKa1 + pKa2) = 4.67 for H2PO4⁻ and ½(pKa2 + pKa3) = 9.78 for
+        // HPO4²⁻, before water's small pull toward 7 at 0.1 M.
+        const dihydrogen = fromSalt(salt("salt-dihydrogen-phosphate"), 0.1);
+        const hydrogen = fromSalt(salt("salt-hydrogen-phosphate"), 0.1);
+
+        expect(dihydrogen.pH).toBeCloseTo(4.69, 1);
+        expect(dihydrogen.nature).toBe("acidic");
+        expect(hydrogen.pH).toBeCloseTo(9.74, 1);
+        expect(hydrogen.nature).toBe("basic");
+    });
+
+    it("pulls an amphiprotic salt back toward water once dilute", () => {
+        const concentrated = fromSalt(salt("salt-bicarbonate"), 0.1);
+        const micro = fromSalt(salt("salt-bicarbonate"), 1e-6);
+        const nanomolar = fromSalt(salt("salt-bicarbonate"), 1e-8);
+
+        expect(micro.pH).toBeLessThan(concentrated.pH);
+        expect(micro.pH).toBeCloseTo(7.26, 1);
+        expect(nanomolar.pH).toBeCloseTo(7, 1);
+    });
+
     it("gives a near-neutral pH for a salt whose ions both hydrolyse", () => {
         const state = fromSalt(salt("salt-ammonium-acetate"), 0.1);
         const dilute = fromSalt(salt("salt-ammonium-acetate"), 1e-4);
@@ -124,6 +175,23 @@ describe("fromSalt", () => {
         expect(state.pH).toBeCloseTo(7, 6);
         expect(dilute.pH).toBeCloseTo(state.pH, 10);
         expect("ionizedPercent" in state).toBe(false);
+    });
+
+    it("measures how far dilution has moved the midpoint pH", () => {
+        expect(amphiproticDrift(salt("salt-bicarbonate"), 0.1)).toBeLessThan(
+            AMPHIPROTIC_DRIFT_LIMIT
+        );
+        expect(amphiproticDrift(salt("salt-bicarbonate"), 1e-6)).toBeCloseTo(
+            1.09,
+            1
+        );
+        expect(
+            amphiproticDrift(salt("salt-bicarbonate"), 1e-4)
+        ).toBeGreaterThan(AMPHIPROTIC_DRIFT_LIMIT);
+        expect(amphiproticDrift(salt("salt-bicarbonate"), 1e-3)).toBeLessThan(
+            AMPHIPROTIC_DRIFT_LIMIT
+        );
+        expect(amphiproticDrift(salt("salt-acetic-acid"), 1e-6)).toBe(0);
     });
 
     it("approaches neutral water as the salt is diluted", () => {
