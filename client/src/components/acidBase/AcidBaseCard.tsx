@@ -17,7 +17,9 @@ import {
     type WeakResult,
 } from "../../utils/acidBase";
 import {
+    AMPHIPROTIC_DRIFT_LIMIT,
     SALT_PRESETS,
+    amphiproticDrift,
     fromSalt,
     type SaltPreset,
 } from "../../utils/saltHydrolysis";
@@ -168,6 +170,25 @@ function massToMolarity(
     } catch (error) {
         return { molarity: null, error: errorMessage(error) };
     }
+}
+
+/**
+ * Whether an amphiprotic salt is dilute enough that water is already pulling
+ * its pH away from ½(pKa1 + pKa2), so the midpoint deserves a caveat.
+ */
+function diluteAmphiprotic(
+    salt: SaltPreset,
+    concentration: number | null
+): boolean {
+    if (
+        concentration === null ||
+        !Number.isFinite(concentration) ||
+        concentration <= 0
+    ) {
+        return false;
+    }
+
+    return amphiproticDrift(salt, concentration) > AMPHIPROTIC_DRIFT_LIMIT;
 }
 
 function ResultPanel({
@@ -475,7 +496,9 @@ export default function AcidBaseCard() {
                                         ? "Salt of a weak acid, so the solution is basic."
                                         : salt.kind === "base"
                                           ? "Salt of a weak base, so the solution is acidic."
-                                          : "Both ions hydrolyse, so the pH stays near 7 at any concentration."}
+                                          : salt.kind === "amphiprotic"
+                                            ? "Amphiprotic: the ion can gain or lose a proton, so pH ≈ ½(pKa₁ + pKa₂), pulled toward 7 by dilution."
+                                            : "Both ions hydrolyse, so the pH stays near 7 at any concentration."}
                                 </p>
                             </div>
                         )}
@@ -588,6 +611,18 @@ export default function AcidBaseCard() {
 
                         {solution.result && (
                             <ResultPanel state={solution.result}>
+                                {isSalt &&
+                                    diluteAmphiprotic(
+                                        salt,
+                                        concentrationValue
+                                    ) && (
+                                        <p className="text-xs text-gray-500 px-1">
+                                            Dilute enough that water matters: the
+                                            pH has moved toward 7 from
+                                            ½(pKa₁ + pKa₂).
+                                        </p>
+                                    )}
+
                                 {"ionizedPercent" in solution.result && (
                                     <p className="text-xs text-gray-500 px-1">
                                         {formatQuantity(
