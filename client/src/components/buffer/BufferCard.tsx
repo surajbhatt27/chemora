@@ -114,7 +114,7 @@ export default function BufferCard() {
                         </div>
                     ) : (
                         <p className="text-xs text-gray-500">
-                            Ka ={" "}
+                            {preset.ka2 ? "Ka₁" : "Ka"} ={" "}
                             <span className="font-mono text-gray-300">
                                 {preset.constant.toExponential(1)}
                             </span>{" "}
@@ -190,6 +190,21 @@ export default function BufferCard() {
                                     ? "Inside the pKa ± 1 window"
                                     : "Outside the pKa ± 1 window"}
                             </span>
+                        </div>
+
+                        <div className="rounded-md border border-gray-800 bg-gray-900/40 px-3 py-2 space-y-1">
+                            <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                <span className="text-xs text-gray-500">
+                                    Buffer capacity (β)
+                                </span>
+                                <span className="font-mono text-sm text-white">
+                                    {formatQuantity(state.beta, 3)} mol/L per
+                                    pH unit
+                                </span>
+                            </div>
+                            <p className="text-xs text-gray-500">
+                                {`Absorbs ${formatQuantity(state.acidToShift, 3)} mol/L of strong acid, or ${formatQuantity(state.baseToShift, 3)} mol/L of strong base, before the pH moves by one unit. β is the slope at this pH; it changes as the pH moves, so these amounts are not simply β × 1 unit.`}
+                            </p>
                         </div>
                     </div>
                 )}

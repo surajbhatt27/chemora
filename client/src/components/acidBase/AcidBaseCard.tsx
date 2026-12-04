@@ -23,6 +23,7 @@ import {
     fromSalt,
     type SaltPreset,
 } from "../../utils/saltHydrolysis";
+import { getTitration, type TitrationState } from "../../utils/titration";
 
 type Tab = "convert" | "solution";
 type Given = "pH" | "pOH" | "hydrogen" | "hydroxide";
@@ -233,6 +234,369 @@ function ResultPanel({
             </div>
 
             {children}
+        </div>
+    );
+}
+
+const CHART = {
+    width: 340,
+    height: 214,
+    left: 38,
+    right: 10,
+    top: 10,
+    bottom: 30,
+};
+
+const CHART_PH = 14;
+const PH_TICKS = [0, 2, 4, 6, 8, 10, 12, 14];
+
+/**
+ * Label size in viewBox units. The chart scales with its width, so the text
+ * lands near 10 px on a phone and 16 px on a desktop card.
+ */
+const CHART_FONT = 12;
+
+/** How a weak acid's equivalence point reads: its salt sets the pH. */
+function pointNature(pH: number): string {
+    if (pH > 7.05) return "basic";
+    if (pH < 6.95) return "acidic";
+    return "close to neutral";
+}
+
+/**
+ * Curve and marks for an acid volume and titrant concentration, so the plot
+ * appears as soon as both are typed. Blank fields give no curve, not an error.
+ */
+function titrate(
+    ka: number,
+    ka2: number | undefined,
+    acid: number,
+    volumeText: string,
+    titrantText: string
+): { state: TitrationState | null; error: string } {
+    if (!volumeText.trim() || !titrantText.trim()) {
+        return { state: null, error: "" };
+    }
+
+    try {
+        return {
+            state: getTitration({
+                ka,
+                ka2,
+                acid,
+                volume: Number(volumeText),
+                titrant: Number(titrantText),
+            }),
+            error: "",
+        };
+    } catch (error) {
+        return { state: null, error: errorMessage(error) };
+    }
+}
+
+function TitrationCurve({ state }: { state: TitrationState }) {
+    const plotWidth = CHART.width - CHART.left - CHART.right;
+    const plotHeight = CHART.height - CHART.top - CHART.bottom;
+    const plotBottom = CHART.top + plotHeight;
+    const plotRight = CHART.left + plotWidth;
+
+    const x = (volume: number) =>
+        CHART.left + (volume / state.maxVolume) * plotWidth;
+    const y = (pH: number) =>
+        CHART.top +
+        (1 - Math.min(Math.max(pH, 0), CHART_PH) / CHART_PH) * plotHeight;
+
+    const points = state.curve
+        .map(
+            (point) =>
+                `${x(point.volume).toFixed(2)},${y(point.pH).toFixed(2)}`
+        )
+        .join(" ");
+
+    const markers = [
+        {
+            id: "half",
+            label: "½Veq",
+            volume: state.halfEquivalenceVolume,
+            pH: state.halfEquivalencePH,
+            textClass: "text-gray-400",
+            dotClass: "fill-gray-300",
+            anchor: "end" as const,
+            offset: -5,
+        },
+        ...state.equivalences.map((point, index) => ({
+            id: `equivalence-${index}`,
+            label:
+                state.equivalences.length === 1
+                    ? "Veq"
+                    : `Veq${index === 0 ? "₁" : "₂"}`,
+            volume: point.volume,
+            pH: point.pH,
+            textClass: "text-sky-400",
+            dotClass: "fill-sky-400",
+            anchor: "start" as const,
+            offset: 5,
+        })),
+    ];
+
+    const volumeTicks = [
+        0,
+        ...state.equivalences.map((point) => point.volume),
+        state.maxVolume,
+    ];
+
+    return (
+        <svg
+            viewBox={`0 0 ${CHART.width} ${CHART.height}`}
+            className="mx-auto h-auto w-full max-w-[480px]"
+            role="img"
+            aria-label="Titration curve: pH against volume of strong base added"
+        >
+            {PH_TICKS.map((tick) => (
+                <g key={tick}>
+                    <line
+                        x1={CHART.left}
+                        x2={plotRight}
+                        y1={y(tick)}
+                        y2={y(tick)}
+                        strokeWidth={1}
+                        className="stroke-gray-800"
+                    />
+                    <text
+                        x={CHART.left - 6}
+                        y={y(tick) + 3}
+                        textAnchor="end"
+                        fontSize={CHART_FONT}
+                        fill="currentColor"
+                        className="text-gray-500"
+                    >
+                        {tick}
+                    </text>
+                </g>
+            ))}
+
+            <line
+                x1={CHART.left}
+                y1={CHART.top}
+                x2={CHART.left}
+                y2={plotBottom}
+                strokeWidth={1}
+                className="stroke-gray-700"
+            />
+            <line
+                x1={CHART.left}
+                y1={plotBottom}
+                x2={plotRight}
+                y2={plotBottom}
+                strokeWidth={1}
+                className="stroke-gray-700"
+            />
+
+            {markers.map((marker) => (
+                <line
+                    key={marker.id}
+                    x1={x(marker.volume)}
+                    x2={x(marker.volume)}
+                    y1={y(marker.pH)}
+                    y2={plotBottom}
+                    strokeWidth={1}
+                    strokeDasharray="3 3"
+                    className={`stroke-current ${marker.textClass}`}
+                />
+            ))}
+
+            <polyline
+                points={points}
+                fill="none"
+                strokeWidth={2}
+                strokeLinejoin="round"
+                className="stroke-gray-200"
+            />
+
+            {markers.map((marker) => (
+                <g key={marker.id}>
+                    <circle
+                        cx={x(marker.volume)}
+                        cy={y(marker.pH)}
+                        r={3}
+                        className={marker.dotClass}
+                    />
+                    <text
+                        x={x(marker.volume) + marker.offset}
+                        y={y(marker.pH) - 6}
+                        textAnchor={marker.anchor}
+                        fontSize={CHART_FONT}
+                        fill="currentColor"
+                        stroke="black"
+                        strokeWidth={4}
+                        paintOrder="stroke"
+                        className={marker.textClass}
+                    >
+                        {marker.label}
+                    </text>
+                </g>
+            ))}
+
+            {volumeTicks.map((volume, index) => (
+                <text
+                    key={volume}
+                    x={x(volume)}
+                    y={plotBottom + 14}
+                    textAnchor={
+                        index === 0
+                            ? "start"
+                            : index === volumeTicks.length - 1
+                              ? "end"
+                              : "middle"
+                    }
+                    fontSize={CHART_FONT}
+                    fill="currentColor"
+                    className="text-gray-500"
+                >
+                    {formatQuantity(volume, 3)}
+                </text>
+            ))}
+            <text
+                x={CHART.left + plotWidth / 2}
+                y={CHART.height - 4}
+                textAnchor="middle"
+                fontSize={CHART_FONT}
+                fill="currentColor"
+                className="text-gray-500"
+            >
+                base added (mL)
+            </text>
+            <text
+                x={9}
+                y={CHART.top + plotHeight / 2}
+                textAnchor="middle"
+                fontSize={CHART_FONT}
+                fill="currentColor"
+                className="text-gray-500"
+                transform={`rotate(-90 9 ${CHART.top + plotHeight / 2})`}
+            >
+                pH
+            </text>
+        </svg>
+    );
+}
+
+function TitrationReading({
+    state,
+    ka3,
+}: {
+    state: TitrationState;
+    ka3?: number;
+}) {
+    const half = formatQuantity(state.halfEquivalenceVolume, 3);
+    const first = state.equivalences[0];
+    const second = state.equivalences[1];
+    const firstVolume = formatQuantity(first.volume, 3);
+    const firstPH = first.pH.toFixed(2);
+    // Half-way only lands on pKa when the acid barely ionises first.
+    const gap = state.halfEquivalencePH - state.pKa[0];
+    const pKaLabel = second ? "pKa₁" : "pKa";
+    const pKaNote =
+        Math.abs(gap) < 0.05
+            ? `essentially ${pKaLabel} ${state.pKa[0].toFixed(2)}`
+            : `${gap > 0 ? "a little above" : "a little below"} ${pKaLabel} ${state.pKa[0].toFixed(2)}`;
+    const caveat = ka3
+        ? ` The third proton is left out: both jumps shown are real, but past the second equivalence the curve is approximate — it follows the strong-base excess and reads up to about 0.3 pH units high while the last proton comes off (pKa₃ ${(-Math.log10(ka3)).toFixed(2)}).`
+        : "";
+
+    const reading = second
+        ? `At half the first step (${half} mL) the pH is ${state.halfEquivalencePH.toFixed(2)}, ${pKaNote}: the first buffer region. At ${firstVolume} mL the first proton is gone and the amphiprotic ion sets the pH at ${firstPH}. The second goes at ${formatQuantity(second.volume, 3)} mL, leaving the fully deprotonated ion at pH ${second.pH.toFixed(2)}.${caveat}`
+        : `At half the base (${half} mL) the pH is ${state.halfEquivalencePH.toFixed(2)}, ${pKaNote}: the buffer region. At equivalence (${firstVolume} mL) all the acid has become its conjugate base, whose hydrolysis sets the pH at ${firstPH}, so the equivalence point is ${pointNature(first.pH)}.`;
+
+    return <p className="text-xs text-gray-500">{reading}</p>;
+}
+
+function TitrationSection({
+    ka,
+    ka2,
+    ka3,
+    acid,
+}: {
+    ka: number;
+    ka2?: number;
+    ka3?: number;
+    acid: number;
+}) {
+    const [acidVolume, setAcidVolume] = useState("25");
+    const [titrant, setTitrant] = useState("0.1");
+    const titration = titrate(ka, ka2, acid, acidVolume, titrant);
+    const state = titration.state;
+
+    return (
+        <div className="space-y-3 rounded-md border border-gray-800 bg-gray-900/40 p-3">
+            <div className="flex items-baseline justify-between gap-2">
+                <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">
+                    Titration
+                </p>
+                <p className="text-xs text-gray-500">with a strong base</p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+                <div>
+                    <label
+                        htmlFor="acid-base-titration-volume"
+                        className="block text-xs text-gray-500 mb-1"
+                    >
+                        Acid volume
+                    </label>
+                    <div className="relative">
+                        <input
+                            id="acid-base-titration-volume"
+                            type="text"
+                            inputMode="decimal"
+                            value={acidVolume}
+                            onChange={(e) => setAcidVolume(e.target.value)}
+                            placeholder="e.g. 25"
+                            aria-label="Volume of weak acid in millilitres"
+                            className={`${inputClass} pr-10`}
+                        />
+                        <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-gray-500">
+                            mL
+                        </span>
+                    </div>
+                </div>
+                <div>
+                    <label
+                        htmlFor="acid-base-titrant"
+                        className="block text-xs text-gray-500 mb-1"
+                    >
+                        Base concentration
+                    </label>
+                    <div className="relative">
+                        <input
+                            id="acid-base-titrant"
+                            type="text"
+                            inputMode="decimal"
+                            value={titrant}
+                            onChange={(e) => setTitrant(e.target.value)}
+                            placeholder="e.g. 0.1"
+                            aria-label="Strong base concentration in mol per litre"
+                            className={`${inputClass} pr-14`}
+                        />
+                        <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-gray-500">
+                            mol/L
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            {titration.error && (
+                <div className="px-3 py-2 rounded-md bg-red-950/50 border border-red-800 text-red-400 text-sm">
+                    {titration.error}
+                </div>
+            )}
+
+            {state && (
+                <>
+                    <TitrationCurve state={state} />
+                    <TitrationReading state={state} ka3={ka3} />
+                </>
+            )}
         </div>
     );
 }
@@ -459,7 +823,12 @@ export default function AcidBaseCard() {
                                 ) : (
                                     preset && (
                                         <p className="text-xs text-gray-500">
-                                            {isBase ? "Kb" : "Ka"} ={" "}
+                                            {isBase
+                                                ? "Kb"
+                                                : preset.ka2
+                                                  ? "Ka₁"
+                                                  : "Ka"}{" "}
+                                            ={" "}
                                             <span className="font-mono text-gray-300">
                                                 {preset.constant.toExponential(1)}
                                             </span>{" "}
@@ -637,6 +1006,24 @@ export default function AcidBaseCard() {
                                 )}
                             </ResultPanel>
                         )}
+                        {strength === "weak-acid" &&
+                            concentrationValue !== null &&
+                            solution.result && (
+                                <TitrationSection
+                                    ka={constant}
+                                    ka2={
+                                        selectedId === CUSTOM
+                                            ? undefined
+                                            : preset.ka2
+                                    }
+                                    ka3={
+                                        selectedId === CUSTOM
+                                            ? undefined
+                                            : preset.ka3
+                                    }
+                                    acid={concentrationValue}
+                                />
+                            )}
                     </div>
                 )}
 

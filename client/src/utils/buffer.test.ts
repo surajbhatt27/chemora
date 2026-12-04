@@ -101,3 +101,94 @@ describe("getBufferState", () => {
     }
   });
 });
+
+describe("buffer capacity", () => {
+  it("peaks when the acid and base are equimolar", () => {
+    const centred = getBufferState(ACETIC_KA, 0.1, 0.1);
+    const lopsided = getBufferState(ACETIC_KA, 0.15, 0.05);
+
+    // Van Slyke: ln 10 · C/4 at the midpoint, C = 0.2 mol/L. Water adds a
+    // further 4e-5 here, which is inside three decimals.
+    expect(centred.beta).toBeCloseTo((Math.LN10 * 0.2) / 4, 3);
+    expect(centred.beta).toBeGreaterThan(lopsided.beta);
+  });
+
+  it("scales with the total amount of buffer", () => {
+    const single = getBufferState(ACETIC_KA, 0.1, 0.1);
+    const doubled = getBufferState(ACETIC_KA, 0.2, 0.2);
+
+    expect(doubled.beta / single.beta).toBeCloseTo(2, 2);
+  });
+
+  it("counts water when the buffer itself is very dilute", () => {
+    const dilute = getBufferState(ACETIC_KA, 1e-6, 1e-6);
+    // The buffer term alone is 2.303·C/4 = 1.15e-6 mol/L per pH unit; at
+    // pH 4.74 water's own capacity is several times larger.
+    const bufferAlone = (Math.LN10 * 2e-6) / 4;
+
+    expect(dilute.beta).toBeGreaterThan(10 * bufferAlone);
+  });
+
+  it("takes a comparable amount of acid or base each way at the midpoint", () => {
+    const state = getBufferState(ACETIC_KA, 0.1, 0.1);
+    // One unit either way walks [A-]/C from ½ to 1/11 (or 10/11).
+    const expected = 0.2 * (10 / 11 - 0.5);
+
+    expect(state.baseToShift).toBeCloseTo(expected, 6);
+    expect(state.acidToShift).toBeCloseTo(expected, 6);
+  });
+
+  it("agrees with the pH the page shows", () => {
+    const state = getBufferState(ACETIC_KA, 0.2, 0.05);
+
+    // Feeding the absorbed amount back into the mixture must move the
+    // Henderson–Hasselbalch pH by exactly one unit, each way.
+    const raised = getBufferState(
+      ACETIC_KA,
+      0.2 - state.baseToShift,
+      0.05 + state.baseToShift
+    );
+    const lowered = getBufferState(
+      ACETIC_KA,
+      0.2 + state.acidToShift,
+      0.05 - state.acidToShift
+    );
+
+    expect(raised.pH).toBeCloseTo(state.pH + 1, 9);
+    expect(lowered.pH).toBeCloseTo(state.pH - 1, 9);
+  });
+
+  it("resists base less than acid once the ratio is 10:1", () => {
+    const state = getBufferState(ACETIC_KA, 0.01, 0.1);
+
+    expect(state.baseToShift).toBeLessThan(state.acidToShift);
+    expect(state.baseToShift).toBeLessThan(0.01);
+    expect(state.acidToShift).toBeGreaterThan(0.04);
+  });
+
+  it("never reports a negative amount, even past the useful ratio", () => {
+    for (const [acid, base] of [
+      [0.1, 0.001],
+      [0.001, 0.1],
+      [1, 1e-4],
+    ]) {
+      const state = getBufferState(ACETIC_KA, acid, base);
+
+      expect(state.acidToShift).toBeGreaterThan(0);
+      expect(state.baseToShift).toBeGreaterThan(0);
+    }
+  });
+
+  it("gives every shipped acid a positive, finite capacity", () => {
+    for (const preset of WEAK_PRESETS.filter(
+      (entry) => entry.kind === "acid"
+    )) {
+      const state = getBufferState(preset.constant, 0.1, 0.1);
+
+      expect(Number.isFinite(state.beta)).toBe(true);
+      expect(state.beta).toBeGreaterThan(0);
+      expect(state.acidToShift).toBeGreaterThan(0);
+      expect(state.baseToShift).toBeGreaterThan(0);
+    }
+  });
+});
