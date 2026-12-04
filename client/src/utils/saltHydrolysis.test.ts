@@ -17,9 +17,11 @@ function salt(id: string): SaltPreset {
     return found;
 }
 
-// Carbonic acid's salt is amphiprotic, so it is not a plain conjugate salt.
+// Carbonic and phosphoric acid's salts are amphiprotic, so they are not plain
+// conjugate salts.
 const CONJUGATE_PRESETS = WEAK_PRESETS.filter(
-    (entry) => entry.id !== "carbonic-acid"
+    (entry) =>
+        entry.id !== "carbonic-acid" && entry.id !== "phosphoric-acid"
 );
 
 function singleIon(id: string): SingleIonSalt {
@@ -42,7 +44,7 @@ describe("salt presets", () => {
 
         // The eight plain conjugate salts plus bicarbonate, the two phosphate
         // salts, carbonate and ammonium acetate.
-        expect(SALT_PRESETS).toHaveLength(WEAK_PRESETS.length + 4);
+        expect(SALT_PRESETS).toHaveLength(CONJUGATE_PRESETS.length + 5);
     });
 
     it("keeps the conjugate constant from its parent preset", () => {
