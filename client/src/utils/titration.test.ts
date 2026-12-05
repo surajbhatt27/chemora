@@ -1,14 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { WEAK_PRESETS, fromStrongBase, fromWeakAcid } from "./acidBase";
+import {
+  KW,
+  WEAK_PRESETS,
+  fromStrongAcid,
+  fromStrongBase,
+  fromWeakAcid,
+  fromWeakBase,
+} from "./acidBase";
 import { SALT_PRESETS, fromSalt } from "./saltHydrolysis";
-import { getTitration, phAtVolume, type TitrationInput } from "./titration";
+import {
+  getBaseTitration,
+  getTitration,
+  phAtVolume,
+  type BaseTitrationInput,
+  type TitrationInput,
+} from "./titration";
 
 const ACETIC = 1.8e-5;
-// 40 + 60 + 40 samples across the three segments, plus the final point.
-const CURVE_POINTS = 141;
 
 const acetic: TitrationInput = {
-  ka: ACETIC,
+  constants: [ACETIC],
   acid: 0.1,
   volume: 25,
   titrant: 0.1,
@@ -65,7 +76,7 @@ describe("weak acid titrated with a strong base", () => {
   it("solves the mixture exactly when the buffer formula would fail", () => {
     // Ka = 1 makes the acid nearly strong: at half equivalence there is no
     // pH = pKa plateau, and only the charge balance gets the answer right.
-    const strong: TitrationInput = { ...acetic, ka: 1 };
+    const strong: TitrationInput = { ...acetic, constants: [1] };
 
     expect(phAtVolume(strong, 12.5)).toBeCloseTo(1.5, 1);
   });
@@ -76,6 +87,7 @@ describe("weak acid titrated with a strong base", () => {
     const justAfter = phAtVolume(acetic, equivalence * 1.01);
 
     expect(justAfter - justBefore).toBeGreaterThan(2);
+    expect(state.equivalences[0].jump).toBeGreaterThan(2);
   });
 
   it("never falls as base is added", () => {
@@ -90,8 +102,7 @@ describe("weak acid titrated with a strong base", () => {
 describe("the curve", () => {
   const state = getTitration(acetic);
 
-  it("runs from no base to twice equivalence", () => {
-    expect(state.curve).toHaveLength(CURVE_POINTS);
+  it("runs from no base to one step past the last proton", () => {
     expect(state.curve[0].volume).toBe(0);
     expect(state.curve[state.curve.length - 1].volume).toBeCloseTo(50, 9);
   });
@@ -107,13 +118,21 @@ describe("the curve", () => {
       expect(point.pH).toBeLessThan(15);
     });
   });
+
+  it("is sampled finely enough to draw a smooth line", () => {
+    // Under 1.3 mL between points, so no stretch of the curve is a guess.
+    for (let index = 1; index < state.curve.length; index += 1) {
+      expect(
+        state.curve[index].volume - state.curve[index - 1].volume
+      ).toBeLessThan(1.3);
+    }
+  });
 });
 
 describe("diprotic acid", () => {
   // Carbonic acid: Ka1 4.3e-7, Ka2 4.7e-11.
   const carbonic: TitrationInput = {
-    ka: 4.3e-7,
-    ka2: 4.7e-11,
+    constants: [4.3e-7, 4.7e-11],
     acid: 0.1,
     volume: 25,
     titrant: 0.1,
@@ -164,31 +183,180 @@ describe("diprotic acid", () => {
     expect(phAtVolume(carbonic, 37.5)).toBeCloseTo(state.pKa[1], 1);
   });
 
-  it("reads the shipped phosphoric acid preset", () => {
-    const phosphoric = WEAK_PRESETS.find(
-      (entry) => entry.id === "phosphoric-acid"
-    );
-    expect(phosphoric?.ka2).toBeGreaterThan(0);
-    expect(phosphoric?.ka3).toBeGreaterThan(0);
-
-    const state = getTitration({
-      ka: phosphoric!.constant,
-      ka2: phosphoric!.ka2,
-      acid: 0.1,
-      volume: 25,
-      titrant: 0.1,
-    });
-
-    // The two-proton model: H2PO4- at 4.70, HPO4²- at 9.86.
-    expect(state.equivalences).toHaveLength(2);
-    expect(state.equivalences[0].pH).toBeCloseTo(4.7, 1);
-    expect(state.equivalences[1].pH).toBeCloseTo(9.86, 1);
-  });
-
   it("samples past the second equivalence", () => {
-    expect(state.curve).toHaveLength(181);
     expect(state.curve[state.curve.length - 1].volume).toBeCloseTo(75, 9);
   });
+
+  it("has a shallow second step, as an amphiprotic acid does", () => {
+    expect(state.equivalences[0].jump).toBeGreaterThan(0.5);
+    expect(state.equivalences[1].jump).toBeLessThan(0.2);
+  });
+});
+
+describe("three protons with well separated constants", () => {
+  // Ka 1e-2, 1e-5, 1e-9: pKa1 2, pKa2 5, pKa3 9.
+  const input: TitrationInput = {
+    constants: [1e-2, 1e-5, 1e-9],
+    acid: 0.1,
+    volume: 25,
+    titrant: 0.1,
+  };
+
+  const state = getTitration(input);
+
+  it("puts the first two steps at the amphiprotic midpoints", () => {
+    // Each ion between two jumps sits at ½(pKa + pKa of the next proton).
+    expect(state.equivalences).toHaveLength(3);
+    expect(state.equivalences[0].pH).toBeCloseTo((2 + 5) / 2, 1);
+    expect(state.equivalences[1].pH).toBeCloseTo((5 + 9) / 2, 1);
+  });
+
+  it("treats the last ion as a weak base", () => {
+    // A³⁻ has only Kb = Kw/Ka3 = 1e-5, in 1/30 mol/L of solution.
+    expect(state.equivalences[2].pH).toBeCloseTo(10.7, 1);
+  });
+
+  it("gives every step a visible jump", () => {
+    state.equivalences.forEach((point) => {
+      expect(point.jump).toBeGreaterThan(0.2);
+    });
+  });
+});
+
+describe("triprotic acid", () => {
+  const phosphoric = WEAK_PRESETS.find(
+    (entry) => entry.id === "phosphoric-acid"
+  );
+
+  const input: TitrationInput = {
+    constants: [phosphoric!.constant, ...phosphoric!.extraConstants!],
+    acid: 0.1,
+    volume: 25,
+    titrant: 0.1,
+  };
+
+  const state = getTitration(input);
+
+  it("marks one equivalence point at each of the three protons", () => {
+    expect(phosphoric?.extraConstants).toHaveLength(2);
+    expect(state.equivalences).toHaveLength(3);
+    expect(state.equivalences[0].volume).toBeCloseTo(25, 9);
+    expect(state.equivalences[1].volume).toBeCloseTo(50, 9);
+    expect(state.equivalences[2].volume).toBeCloseTo(75, 9);
+    expect(state.maxVolume).toBeCloseTo(100, 9);
+  });
+
+  it("reads H2PO4- 4.70, HPO4²- 9.67 and PO4³- 12.18", () => {
+    expect(state.equivalences[0].pH).toBeCloseTo(4.7, 1);
+    expect(state.equivalences[1].pH).toBeCloseTo(9.67, 1);
+    expect(state.equivalences[2].pH).toBeCloseTo(12.18, 1);
+  });
+
+  it("includes the third proton in the starting pH", () => {
+    // Ka3 barely matters here, but the charge balance must agree with the
+    // monoprotic solver that ignores Ka2 and Ka3 entirely.
+    expect(phAtVolume(input, 0)).toBeCloseTo(
+      fromWeakAcid(0.1, phosphoric!.constant).pH,
+      3
+    );
+  });
+
+  it("has a visible step at the first two protons only", () => {
+    expect(state.equivalences[0].jump).toBeGreaterThan(1);
+    expect(state.equivalences[1].jump).toBeGreaterThan(1);
+    // Ka3 is small enough that PO4³- never dominates at this concentration,
+    // so the third equivalence is a bend rather than a jump.
+    expect(state.equivalences[2].jump).toBeLessThan(0.1);
+  });
+
+  it("moves the second step from the two-proton answer", () => {
+    // Leaving Ka3 out gave 9.86; the third proton takes 0.19 pH off it.
+    const diprotic = getTitration({
+      ...input,
+      constants: input.constants.slice(0, 2),
+    });
+
+    expect(diprotic.equivalences[1].pH - state.equivalences[1].pH).toBeCloseTo(
+      0.19,
+      1
+    );
+  });
+});
+
+describe("weak base titrated with a strong acid", () => {
+  // Ammonia: Kb 1.8e-5, so its conjugate acid has Ka = 5.6e-10.
+  const ammonia: BaseTitrationInput = {
+    kb: 1.8e-5,
+    base: 0.1,
+    volume: 25,
+    titrant: 0.1,
+  };
+
+  const state = getBaseTitration(ammonia);
+
+  it("runs downward from the base's own pH", () => {
+    expect(state.direction).toBe("down");
+    expect(state.curve[0].pH).toBeCloseTo(
+      fromWeakBase(0.1, 1.8e-5).pH,
+      6
+    );
+    expect(state.curve[0].pH).toBeGreaterThan(10);
+  });
+
+  it("puts equivalence where the amounts neutralise each other", () => {
+    // 25 mL of 0.1 M base needs 25 mL of 0.1 M acid.
+    expect(state.equivalences).toHaveLength(1);
+    expect(state.equivalences[0].volume).toBeCloseTo(25, 9);
+    expect(state.halfEquivalenceVolume).toBeCloseTo(12.5, 9);
+    expect(state.maxVolume).toBeCloseTo(50, 9);
+  });
+
+  it("sits at the conjugate acid's pKa half way there", () => {
+    // [B] = [BH+], so pH = pKa of BH+ = 14 - pKb = 9.25.
+    expect(state.pKa[0]).toBeCloseTo(9.255, 2);
+    expect(state.halfEquivalencePH).toBeCloseTo(9.255, 2);
+    expect(Math.abs(state.halfEquivalencePH - state.pKa[0])).toBeLessThan(
+      0.02
+    );
+  });
+
+  it("leaves an acidic conjugate acid at equivalence", () => {
+    // All 0.05 M of the base is now BH+, a weak acid.
+    expect(state.equivalences[0].pH).toBeCloseTo(
+      fromWeakAcid(0.05, KW / 1.8e-5).pH,
+      3
+    );
+    expect(state.equivalences[0].pH).toBeLessThan(7);
+  });
+
+  it("settles onto the strong acid past equivalence", () => {
+    // 2Veq leaves 0.0333 M of unreacted acid (all the base is now BH+).
+    expect(state.curve[state.curve.length - 1].pH).toBeCloseTo(
+      fromStrongAcid(2.5 / 75).pH,
+      2
+    );
+  });
+
+  it("jumps steeply and never rises", () => {
+    expect(state.equivalences[0].jump).toBeGreaterThan(2);
+
+    for (let index = 1; index < state.curve.length; index += 1) {
+      expect(state.curve[index].pH).toBeLessThanOrEqual(
+        state.curve[index - 1].pH
+      );
+    }
+  });
+
+  it("reads the shipped ammonia preset", () => {
+    const preset = WEAK_PRESETS.find((entry) => entry.id === "ammonia");
+    expect(preset).toBeDefined();
+
+    const fromPreset = getBaseTitration({ ...ammonia, kb: preset!.constant });
+
+    expect(fromPreset.equivalences[0].pH).toBeCloseTo(5.28, 1);
+    expect(fromPreset.halfEquivalencePH).toBeCloseTo(9.25, 1);
+  });
+
 });
 
 describe("water included", () => {
@@ -201,6 +369,13 @@ describe("water included", () => {
     );
     expect(phAtVolume(dilute, 0)).toBeLessThan(7);
     expect(phAtVolume(dilute, 0)).toBeGreaterThan(6.9);
+  });
+
+  it("loses its visible step when the acid is very dilute", () => {
+    // A micromolar acid has almost nothing left to give at equivalence.
+    const dilute: TitrationInput = { ...acetic, acid: 1e-6, titrant: 1e-6 };
+
+    expect(getTitration(dilute).equivalences[0].jump).toBeLessThan(0.1);
   });
 
   it("returns to neutral when the excess base is as dilute as the acid", () => {
@@ -216,8 +391,14 @@ describe("water included", () => {
 });
 
 describe("input checks", () => {
-  it("rejects a non-positive acid, base or volume", () => {
-    expect(() => getTitration({ ...acetic, ka: 0 })).toThrow(
+  it("rejects a non-positive acid, constant or volume", () => {
+    expect(() => getTitration({ ...acetic, constants: [0] })).toThrow(
+      "Enter a concentration greater than 0."
+    );
+    expect(() => getTitration({ ...acetic, constants: [] })).toThrow(
+      "Enter a concentration greater than 0."
+    );
+    expect(() => getTitration({ ...acetic, constants: [1, -1] })).toThrow(
       "Enter a concentration greater than 0."
     );
     expect(() => getTitration({ ...acetic, acid: -1 })).toThrow(
@@ -234,6 +415,20 @@ describe("input checks", () => {
   it("rejects a negative added volume", () => {
     expect(() => phAtVolume(acetic, -1)).toThrow(
       "Enter an added volume of 0 or more."
+    );
+  });
+
+  it("checks the base side the same way", () => {
+    const ammonia = { kb: 1.8e-5, base: 0.1, volume: 25, titrant: 0.1 };
+
+    expect(() => getBaseTitration({ ...ammonia, kb: 0 })).toThrow(
+      "Enter a concentration greater than 0."
+    );
+    expect(() => getBaseTitration({ ...ammonia, titrant: -1 })).toThrow(
+      "Enter a concentration greater than 0."
+    );
+    expect(() => getBaseTitration({ ...ammonia, volume: 0 })).toThrow(
+      "Enter a volume greater than 0."
     );
   });
 });
