@@ -114,7 +114,7 @@ export default function BufferCard() {
                         </div>
                     ) : (
                         <p className="text-xs text-gray-500">
-                            {preset.ka2 ? "Ka₁" : "Ka"} ={" "}
+                            {preset.extraConstants?.length ? "Ka₁" : "Ka"} ={" "}
                             <span className="font-mono text-gray-300">
                                 {preset.constant.toExponential(1)}
                             </span>{" "}

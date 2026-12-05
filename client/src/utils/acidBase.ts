@@ -160,13 +160,10 @@ export type WeakPreset = {
   kind: "acid" | "base";
   /** Ka for acids, Kb for bases, at 25 °C. */
   constant: number;
-  /** Ka of the second proton, for an acid that has one. */
-  ka2?: number;
   /**
-   * Ka of a third proton. The titration models two, so this only flags that the
-   * curve past the second equivalence is approximate.
+   * Ka₂, Ka₃, … for an acid with more than one proton, in the order they leave.
    */
-  ka3?: number;
+  extraConstants?: number[];
 };
 
 export const WEAK_PRESETS: WeakPreset[] = [
@@ -205,7 +202,7 @@ export const WEAK_PRESETS: WeakPreset[] = [
     kind: "acid",
     constant: 4.3e-7,
     // HCO3- gives up its proton 10⁴ times less readily than H2CO3 does.
-    ka2: 4.7e-11,
+    extraConstants: [4.7e-11],
   },
   {
     id: "phosphoric-acid",
@@ -213,9 +210,8 @@ export const WEAK_PRESETS: WeakPreset[] = [
     formula: "H3PO4",
     kind: "acid",
     constant: 7.1e-3,
-    ka2: 6.3e-8,
     // HPO4²- is a very weak acid, so its proton only shows near pH 12.
-    ka3: 4.3e-13,
+    extraConstants: [6.3e-8, 4.3e-13],
   },
   {
     id: "hypochlorous-acid",

@@ -1,53 +1,72 @@
 /**
- * Titration of a weak acid with a strong monoprotic base at 25 °C, one or two
- * protons at a time.
+ * Titration at 25 °C: a weak acid with a strong monoprotic base, or a weak base
+ * with a strong monoprotic acid.
  *
  * Each point is the exact equilibrium of the mixture, water included, from the
- * charge balance [H+] + [Na+] = [OH-] + C·z, where z is the mean charge on the
- * acid at that [H+]. The balance rises monotonically with [H+], so bisecting
- * over pH (log10 [H+]) finds the root at every volume, including the
- * near-vertical jumps at the equivalence points, where neither the weak-acid
- * nor the strong-base formula applies. Pure numbers in, numbers out; invalid
- * input throws a screen-ready message, the same convention as acidBase.ts.
+ * charge balance. For an acid, [H+] + [Na+] = [OH-] + C·z, where z is the mean
+ * charge on the acid at that [H+]; for a base, [H+] + C·β = [OH-] + [Cl-],
+ * where β is the share of the base still protonated. Both balances rise
+ * monotonically with [H+], so bisecting over pH (log10 [H+]) finds the root at
+ * every volume, including the near-vertical jumps at the equivalence points,
+ * where neither the weak-acid nor the strong-base formula applies. Pure numbers
+ * in, numbers out; invalid input throws a screen-ready message, the same
+ * convention as acidBase.ts.
  */
 
 import { KW } from "./acidBase";
 
 const CONCENTRATION_ERROR = "Enter a concentration greater than 0.";
 const VOLUME_ERROR = "Enter a volume greater than 0.";
-const ADDED_VOLUME_ERROR = "Enter an added volume of 0 or more.";
 
 /** The charge balance only changes sign outside this pH window. */
 const PH_MIN = -2;
 const PH_MAX = 16;
 
-type Segments = { from: number; to: number; steps: number }[];
+/** Half-width of the dense band drawn across each jump, in Veq1 units. */
+const JUMP_HALF_WIDTH = 0.08;
+/** Samples across one jump band. */
+const JUMP_STEPS = 40;
+/** Samples per Veq1 along the gentler stretches between jumps. */
+const RUN_DENSITY = 30;
+/** How far either side of a jump it is measured, in Veq1 units. */
+const JUMP_SPAN = 0.02;
+
+/** Which way the pH runs as titrant goes in. */
+export type TitrationDirection = "up" | "down";
+
+type Segment = { from: number; to: number; steps: number };
 
 /**
- * How each curve is sampled: fractions of the first equivalence volume, with
- * the steps bunched up where a proton runs out and the pH jumps. The last
- * segment's end is where the curve stops.
+ * How the curve is sampled, in fractions of the first equivalence volume: a run
+ * up to each jump, a dense band across it, then a final run past the last
+ * proton. The last segment's end is where the curve stops.
  */
-const SAMPLING: Record<number, Segments> = {
-  1: [
-    { from: 0, to: 0.9, steps: 40 },
-    { from: 0.9, to: 1.1, steps: 60 },
-    { from: 1.1, to: 2, steps: 40 },
-  ],
-  2: [
-    { from: 0, to: 0.9, steps: 30 },
-    { from: 0.9, to: 1.1, steps: 45 },
-    { from: 1.1, to: 1.9, steps: 30 },
-    { from: 1.9, to: 2.1, steps: 45 },
-    { from: 2.1, to: 3, steps: 30 },
-  ],
-};
+function sampling(protons: number): Segment[] {
+  const segments: Segment[] = [];
+  let start = 0;
+
+  const run = (from: number, to: number) => {
+    segments.push({ from, to, steps: Math.round((to - from) * RUN_DENSITY) });
+  };
+
+  for (let proton = 1; proton <= protons; proton += 1) {
+    run(start, proton - JUMP_HALF_WIDTH);
+    segments.push({
+      from: proton - JUMP_HALF_WIDTH,
+      to: proton + JUMP_HALF_WIDTH,
+      steps: JUMP_STEPS,
+    });
+    start = proton + JUMP_HALF_WIDTH;
+  }
+
+  run(start, protons + 1);
+
+  return segments;
+}
 
 export type TitrationInput = {
-  /** First acid constant: Ka, or Ka1 for a diprotic acid. */
-  ka: number;
-  /** Second acid constant; leave it out for a monoprotic acid. */
-  ka2?: number;
+  /** Acid constants Ka₁, Ka₂, … in the order the protons are neutralised. */
+  constants: number[];
   /** Acid concentration, mol/L. */
   acid: number;
   /** Acid volume, mL. */
@@ -56,17 +75,41 @@ export type TitrationInput = {
   titrant: number;
 };
 
+export type BaseTitrationInput = {
+  /** Base constant Kb, at 25 °C. */
+  kb: number;
+  /** Base concentration, mol/L. */
+  base: number;
+  /** Base volume, mL. */
+  volume: number;
+  /** Strong acid concentration, mol/L. */
+  titrant: number;
+};
+
 export type TitrationPoint = {
-  /** Base added by this point, mL. */
+  /** Titrant added by this point, mL. */
   volume: number;
   pH: number;
+};
+
+/** One proton's worth of the curve: where it goes, and how sharply. */
+export type EquivalencePoint = TitrationPoint & {
+  /**
+   * pH 2% of the first equivalence volume below the equivalence volume, and the
+   * same distance above it. The same window for every proton, so the two ends
+   * compare; how far apart they are is how sharp the step is.
+   */
+  before: number;
+  after: number;
 };
 
 export type TitrationState = {
   /** pKa of each proton, in the order they are neutralised. */
   pKa: number[];
+  /** Which way the curve runs. */
+  direction: TitrationDirection;
   /** One equivalence point per proton, in volume order. */
-  equivalences: TitrationPoint[];
+  equivalences: EquivalencePoint[];
   /** Half of the first equivalence volume, where pH ≈ pKa1. */
   halfEquivalenceVolume: number;
   halfEquivalencePH: number;
@@ -75,59 +118,70 @@ export type TitrationState = {
   curve: TitrationPoint[];
 };
 
-type Mixture = {
-  constants: number[];
-  acid: number;
-  volume: number;
-  titrant: number;
-};
-
 function positive(value: number, message: string): number {
   if (!Number.isFinite(value) || value <= 0) throw new Error(message);
   return value;
 }
 
-function validated(input: TitrationInput): Mixture {
-  const first = positive(input.ka, CONCENTRATION_ERROR);
-  const second =
-    input.ka2 === undefined
-      ? null
-      : positive(input.ka2, CONCENTRATION_ERROR);
+function validated(input: TitrationInput): TitrationInput {
+  if (input.constants.length === 0) throw new Error(CONCENTRATION_ERROR);
 
   return {
-    constants: second === null ? [first] : [first, second],
+    constants: input.constants.map((constant) =>
+      positive(constant, CONCENTRATION_ERROR)
+    ),
     acid: positive(input.acid, CONCENTRATION_ERROR),
     volume: positive(input.volume, VOLUME_ERROR),
     titrant: positive(input.titrant, CONCENTRATION_ERROR),
   };
 }
 
-/** Mean charge on the acid at [H+] = h, from 0 to the number of protons. */
-function acidCharge(hydrogen: number, constants: number[]): number {
-  if (constants.length === 1) {
-    return constants[0] / (constants[0] + hydrogen);
-  }
-
-  const [first, second] = constants;
-  const denominator =
-    hydrogen ** 2 + first * hydrogen + first * second;
-
-  return (first * hydrogen + 2 * first * second) / denominator;
+function validatedBase(input: BaseTitrationInput): BaseTitrationInput {
+  return {
+    kb: positive(input.kb, CONCENTRATION_ERROR),
+    base: positive(input.base, CONCENTRATION_ERROR),
+    volume: positive(input.volume, VOLUME_ERROR),
+    titrant: positive(input.titrant, CONCENTRATION_ERROR),
+  };
 }
 
 /**
- * [H+] of a mixture with total acid and total strong base given, from the
- * charge balance. Bisection runs on pH so it covers weak-acid, equivalence and
- * strong-base-excess solutions with one equation.
+ * Mean charge on the acid at [H+] = h, from 0 to the number of protons.
+ *
+ * With βⱼ = Ka₁·…·Kaⱼ each species H(n−j)A^j− weighs hⁿ⁻ʲ, so z is
+ * Σ j·βⱼ·hⁿ⁻ʲ / Σ βⱼ·hⁿ⁻ʲ. Dividing every term by hⁿ leaves the ratio built
+ * from (Kaⱼ / h), which cannot overflow for pH inside the bisection window
+ * while the acid has only the handful of protons a real acid has.
  */
-function phFromBalance(
-  totalAcid: number,
-  totalBase: number,
-  constants: number[]
-): number {
-  const balance = (h: number) =>
-    h + totalBase - KW / h - totalAcid * acidCharge(h, constants);
+function acidCharge(hydrogen: number, constants: number[]): number {
+  let term = 1;
+  let denominator = 1;
+  let numerator = 0;
 
+  for (let proton = 1; proton <= constants.length; proton += 1) {
+    term *= constants[proton - 1] / hydrogen;
+    denominator += term;
+    numerator += proton * term;
+  }
+
+  return numerator / denominator;
+}
+
+/**
+ * Share of a weak base still holding its proton at [H+] = h. A base with Kb is
+ * the conjugate of an acid with Ka = Kw / Kb, so this is h / (h + Ka) — the
+ * mirror of the acid's charge fraction.
+ */
+function baseProtonation(hydrogen: number, kb: number): number {
+  return hydrogen / (hydrogen + KW / kb);
+}
+
+/**
+ * [H+] where the charge balance changes sign, by bisection over pH. Taking the
+ * balance as a function keeps one solver for both titration directions, and
+ * covers weak-acid, equivalence and strong-excess solutions alike.
+ */
+function phFromBalance(balance: (hydrogen: number) => number): number {
   let low = 10 ** -PH_MAX; // basic end of the window: balance < 0
   let high = 10 ** -PH_MIN; // acidic end: balance > 0
 
@@ -141,32 +195,35 @@ function phFromBalance(
   return -Math.log10(Math.sqrt(low * high));
 }
 
-/** pH of the mixture after `added` mL, from already-validated inputs. */
-function mixturePH(mixture: Mixture, added: number): number {
+/** pH of an acid mixture after `added` mL, from validated inputs. */
+function acidPH(mixture: TitrationInput, added: number): number {
   const totalVolume = mixture.volume + added;
 
   return phFromBalance(
-    (mixture.acid * mixture.volume) / totalVolume,
-    (mixture.titrant * added) / totalVolume,
-    mixture.constants
+    (h) =>
+      h +
+      (mixture.titrant * added) / totalVolume -
+      KW / h -
+      ((mixture.acid * mixture.volume) / totalVolume) *
+        acidCharge(h, mixture.constants)
   );
 }
 
-/** pH after adding a volume of base, dilution included. */
-export function phAtVolume(
-  input: TitrationInput,
-  addedVolume: number
-): number {
-  const mixture = validated(input);
+/** pH of a base mixture after `added` mL, from validated inputs. */
+function basePH(mixture: BaseTitrationInput, added: number): number {
+  const totalVolume = mixture.volume + added;
 
-  if (!Number.isFinite(addedVolume) || addedVolume < 0) {
-    throw new Error(ADDED_VOLUME_ERROR);
-  }
-
-  return mixturePH(mixture, addedVolume);
+  return phFromBalance(
+    (h) =>
+      h +
+      ((mixture.base * mixture.volume) / totalVolume) *
+        baseProtonation(h, mixture.kb) -
+      KW / h -
+      (mixture.titrant * added) / totalVolume
+  );
 }
 
-function sampleVolumes(firstVolume: number, segments: Segments): number[] {
+function sampleVolumes(firstVolume: number, segments: Segment[]): number[] {
   const volumes: number[] = [];
 
   for (const { from, to, steps } of segments) {
@@ -180,26 +237,69 @@ function sampleVolumes(firstVolume: number, segments: Segments): number[] {
   return volumes;
 }
 
-/** The curve, both marked points for one proton and the second for two. */
-export function getTitration(input: TitrationInput): TitrationState {
-  const mixture = validated(input);
-  const protons = mixture.constants.length;
-  const firstVolume = (mixture.acid * mixture.volume) / mixture.titrant;
-  const segments = SAMPLING[protons];
+/**
+ * The curve and its marks, given the mixture's pH at any added volume. Both
+ * directions share this: one equivalence point per proton, its half point, and
+ * the pH on either side of each jump.
+ */
+function curveState(
+  ph: (added: number) => number,
+  protons: number,
+  firstVolume: number,
+  pKa: number[],
+  direction: TitrationDirection
+): TitrationState {
+  const segments = sampling(protons);
+  const window = firstVolume * JUMP_SPAN;
 
   return {
-    pKa: mixture.constants.map((constant) => -Math.log10(constant)),
-    equivalences: mixture.constants.map((_, index) => {
+    pKa,
+    direction,
+    equivalences: pKa.map((_, index) => {
       const volume = firstVolume * (index + 1);
 
-      return { volume, pH: mixturePH(mixture, volume) };
+      return {
+        volume,
+        pH: ph(volume),
+        before: ph(volume - window),
+        after: ph(volume + window),
+      };
     }),
     halfEquivalenceVolume: firstVolume / 2,
-    halfEquivalencePH: mixturePH(mixture, firstVolume / 2),
+    halfEquivalencePH: ph(firstVolume / 2),
     maxVolume: firstVolume * segments[segments.length - 1].to,
     curve: sampleVolumes(firstVolume, segments).map((added) => ({
       volume: added,
-      pH: mixturePH(mixture, added),
+      pH: ph(added),
     })),
   };
+}
+
+/** The acid's curve: one equivalence point per proton, plus the points between. */
+export function getTitration(input: TitrationInput): TitrationState {
+  const mixture = validated(input);
+
+  return curveState(
+    (added) => acidPH(mixture, added),
+    mixture.constants.length,
+    (mixture.acid * mixture.volume) / mixture.titrant,
+    mixture.constants.map((constant) => -Math.log10(constant)),
+    "up"
+  );
+}
+
+/**
+ * The base's curve. The pH runs downward, the equivalence salt is the
+ * conjugate acid, and half way to it the pH is that acid's pKa.
+ */
+export function getBaseTitration(input: BaseTitrationInput): TitrationState {
+  const mixture = validatedBase(input);
+
+  return curveState(
+    (added) => basePH(mixture, added),
+    1,
+    (mixture.base * mixture.volume) / mixture.titrant,
+    [-Math.log10(KW / mixture.kb)],
+    "down"
+  );
 }
