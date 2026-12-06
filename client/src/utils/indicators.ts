@@ -6,11 +6,11 @@
  * along the buffer region.
  */
 
-export type PHRange = { low: number; high: number };
-
-export type Indicator = PHRange & {
+export type Indicator = {
   id: string;
   name: string;
+  low: number;
+  high: number;
 };
 
 export const INDICATORS: Indicator[] = [
@@ -31,12 +31,10 @@ function crossingVolume(curve: CurvePoint[], pH: number): number | null {
   for (let index = 1; index < curve.length; index += 1) {
     const before = curve[index - 1];
     const after = curve[index];
+    const span = after.pH - before.pH;
 
-    if (
-      (before.pH - pH) * (after.pH - pH) <= 0 &&
-      before.pH !== after.pH
-    ) {
-      const part = (pH - before.pH) / (after.pH - before.pH);
+    if (span !== 0 && (before.pH - pH) * (after.pH - pH) <= 0) {
+      const part = (pH - before.pH) / span;
 
       return before.volume + part * (after.volume - before.volume);
     }
@@ -46,9 +44,9 @@ function crossingVolume(curve: CurvePoint[], pH: number): number | null {
 }
 
 /**
- * The indicators whose whole colour change the curve passes through in no more
- * than about 2% of the equivalence volume, and within 2% of it. Only then is
- * the colour change a sharp signal at the step itself.
+ * The indicators the curve crosses inside about 2% of the equivalence volume,
+ * close enough to it to mark that step. One that changes gradually along the
+ * buffer region is left out.
  */
 export function indicatorsIn(
   curve: CurvePoint[],
@@ -56,15 +54,15 @@ export function indicatorsIn(
 ): Indicator[] {
   return INDICATORS.filter((indicator) =>
     equivalences.some((volume) => {
-      const lowEdge = crossingVolume(curve, indicator.low);
-      const highEdge = crossingVolume(curve, indicator.high);
+      const low = crossingVolume(curve, indicator.low);
+      const high = crossingVolume(curve, indicator.high);
 
-      if (lowEdge === null || highEdge === null) {
+      if (low === null || high === null) {
         return false;
       }
 
-      const from = Math.min(lowEdge, highEdge);
-      const to = Math.max(lowEdge, highEdge);
+      const from = Math.min(low, high);
+      const to = Math.max(low, high);
       const slack = FIT_TOLERANCE * volume;
 
       return (
@@ -74,26 +72,24 @@ export function indicatorsIn(
   );
 }
 
-/**
- * The indicator whose colour change comes nearest an equivalence, measured to
- * the nearer end of its range. Only used once nothing fits, where it is the
- * least bad compromise rather than a recommendation.
- */
+/** The indicator whose range end is nearest a step's pH, or null without one. */
 export function closestIndicator(pHs: number[]): Indicator | null {
-  let best: { indicator: Indicator; distance: number } | null = null;
+  let nearest: Indicator | null = null;
+  let best = Infinity;
 
-  for (const pH of pHs) {
-    for (const indicator of INDICATORS) {
+  for (const indicator of INDICATORS) {
+    for (const pH of pHs) {
       const distance = Math.min(
         Math.abs(indicator.low - pH),
         Math.abs(indicator.high - pH)
       );
 
-      if (best === null || distance < best.distance) {
-        best = { indicator, distance };
+      if (distance < best) {
+        best = distance;
+        nearest = indicator;
       }
     }
   }
 
-  return best?.indicator ?? null;
+  return nearest;
 }

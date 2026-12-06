@@ -369,8 +369,7 @@ function TitrationCurve({
         ...state.equivalences.map((point, index) => {
             // A step the curve barely moves through gets a hollow mark and a
             // muted label, so it cannot read as a gap in the line.
-            const visible =
-                Math.abs(point.after - point.before) >= FLAT_JUMP;
+            const visible = point.jump >= FLAT_JUMP;
 
             return {
                 id: `equivalence-${index}`,
@@ -586,10 +585,10 @@ function TitrationReading({ state }: { state: TitrationState }) {
                     ? "equivalence point"
                     : `${ORDINALS[index] ?? `${index + 1}th`} step`,
         }))
-        .filter(({ point }) => Math.abs(point.after - point.before) < FLAT_JUMP)
+        .filter(({ point }) => point.jump < FLAT_JUMP)
         .map(
             ({ point, label }) =>
-                ` The ${label} at ${formatQuantity(point.volume, 3)} mL is barely visible: the pH changes only ${Math.abs(point.after - point.before).toFixed(2)} units across it.`
+                ` The ${label} at ${formatQuantity(point.volume, 3)} mL is barely visible: the pH changes only ${point.jump.toFixed(2)} units across it.`
         )
         .join("");
 
@@ -626,16 +625,13 @@ function TitrationSection({ mode }: { mode: TitrationMode }) {
     // A step the curve barely moves through is no guide to an endpoint, so it
     // cannot name the closest indicator either.
     const closest =
-        bands.length > 0
-            ? null
-            : closestIndicator(
+        bands.length === 0
+            ? closestIndicator(
                   equivalences
-                      .filter(
-                          (point) =>
-                              Math.abs(point.after - point.before) >= FLAT_JUMP
-                      )
+                      .filter((point) => point.jump >= FLAT_JUMP)
                       .map((point) => point.pH)
-              );
+              )
+            : null;
     const closestName = closest
         ? `${closest.name[0].toLowerCase()}${closest.name.slice(1)}`
         : "";
