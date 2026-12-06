@@ -24,9 +24,9 @@ import {
     type SaltPreset,
 } from "../../utils/saltHydrolysis";
 import {
+    closestIndicator,
     indicatorsIn,
     type Indicator,
-    type PHRange,
 } from "../../utils/indicators";
 import {
     getBaseTitration,
@@ -586,10 +586,10 @@ function TitrationReading({ state }: { state: TitrationState }) {
                     ? "equivalence point"
                     : `${ORDINALS[index] ?? `${index + 1}th`} step`,
         }))
-        .filter(({ point }) => point.jump < FLAT_JUMP)
+        .filter(({ point }) => Math.abs(point.after - point.before) < FLAT_JUMP)
         .map(
             ({ point, label }) =>
-                ` The ${label} at ${formatQuantity(point.volume, 3)} mL is barely visible: the pH changes only ${point.jump.toFixed(2)} units across it.`
+                ` The ${label} at ${formatQuantity(point.volume, 3)} mL is barely visible: the pH changes only ${Math.abs(point.after - point.before).toFixed(2)} units across it.`
         )
         .join("");
 
@@ -618,12 +618,27 @@ function TitrationSection({ mode }: { mode: TitrationMode }) {
     const state = titration.state;
     const weakName = mode.kind === "acid" ? "Acid" : "Base";
     const titrantName = mode.kind === "acid" ? "Base" : "Acid";
-    // Each jump is the pH the curve sweeps through at that equivalence.
-    const jumps: PHRange[] = (state?.equivalences ?? []).map((point) => ({
-        low: Math.min(point.before, point.after),
-        high: Math.max(point.before, point.after),
-    }));
-    const bands = indicatorsIn(jumps);
+    const equivalences = state?.equivalences ?? [];
+    const bands = indicatorsIn(
+        state?.curve ?? [],
+        equivalences.map((point) => point.volume)
+    );
+    // A step the curve barely moves through is no guide to an endpoint, so it
+    // cannot name the closest indicator either.
+    const closest =
+        bands.length > 0
+            ? null
+            : closestIndicator(
+                  equivalences
+                      .filter(
+                          (point) =>
+                              Math.abs(point.after - point.before) >= FLAT_JUMP
+                      )
+                      .map((point) => point.pH)
+              );
+    const closestName = closest
+        ? `${closest.name[0].toLowerCase()}${closest.name.slice(1)}`
+        : "";
 
     return (
         <div className="space-y-3 rounded-md border border-gray-800 bg-gray-900/40 p-3">
@@ -694,13 +709,15 @@ function TitrationSection({ mode }: { mode: TitrationMode }) {
             {state && (
                 <>
                     <TitrationCurve state={state} bands={bands} />
-                    {bands.length > 0 && (
-                        <p className="text-xs text-gray-500">
-                            Green bands are indicators whose whole colour change
-                            fits inside a jump, so they mark that equivalence;
-                            the others would change somewhere else on the curve.
-                        </p>
-                    )}
+                    <p className="text-xs text-gray-500">
+                        {bands.length > 0
+                            ? "Green bands are indicators whose whole colour change the curve crosses in about 2% of the equivalence volume, so their endpoint marks that step; one that changes gradually along the buffer region is left out."
+                            : `No common indicator changes quickly enough around a step to give a sharp endpoint.${
+                                  closest
+                                      ? ` The closest is ${closestName}, whose change runs from pH ${closest.low.toFixed(1)} to ${closest.high.toFixed(1)}.`
+                                      : ""
+                              }`}
+                    </p>
                     <TitrationReading state={state} />
                 </>
             )}

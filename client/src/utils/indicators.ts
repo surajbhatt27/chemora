@@ -1,8 +1,9 @@
 /**
  * Acid–base indicators at 25 °C and the pH range each one changes colour over.
- * The range is what matters to a titration: one that sits inside a jump marks
- * that equivalence, while one that only overlaps it changes somewhere else on
- * the curve and signals nothing sharp.
+ * The range is what matters to a titration: an indicator marks a step only when
+ * the curve passes through that whole range within a small volume around the
+ * equivalence, so the colour change lands on the step instead of trailing off
+ * along the buffer region.
  */
 
 export type PHRange = { low: number; high: number };
@@ -20,18 +21,79 @@ export const INDICATORS: Indicator[] = [
   { id: "alizarin-yellow", name: "Alizarin yellow R", low: 10.1, high: 12.0 },
 ];
 
-/**
- * Whether the whole colour change falls inside a jump, between the pH just
- * before the steep part and just after it. Only then does the indicator's
- * endpoint land on the equivalence itself.
- */
-export function changesWithin(indicator: Indicator, jump: PHRange): boolean {
-  return indicator.low >= jump.low && indicator.high <= jump.high;
+/** How much of the equivalence volume the whole colour change may take. */
+const FIT_TOLERANCE = 0.02;
+
+type CurvePoint = { volume: number; pH: number };
+
+/** Where the curve first reaches a pH, interpolated between its samples. */
+function crossingVolume(curve: CurvePoint[], pH: number): number | null {
+  for (let index = 1; index < curve.length; index += 1) {
+    const before = curve[index - 1];
+    const after = curve[index];
+
+    if (
+      (before.pH - pH) * (after.pH - pH) <= 0 &&
+      before.pH !== after.pH
+    ) {
+      const part = (pH - before.pH) / (after.pH - before.pH);
+
+      return before.volume + part * (after.volume - before.volume);
+    }
+  }
+
+  return null;
 }
 
-/** Every indicator whose whole colour change fits inside one of the jumps. */
-export function indicatorsIn(jumps: PHRange[]): Indicator[] {
+/**
+ * The indicators whose whole colour change the curve passes through in no more
+ * than about 2% of the equivalence volume, and within 2% of it. Only then is
+ * the colour change a sharp signal at the step itself.
+ */
+export function indicatorsIn(
+  curve: CurvePoint[],
+  equivalences: number[]
+): Indicator[] {
   return INDICATORS.filter((indicator) =>
-    jumps.some((jump) => changesWithin(indicator, jump))
+    equivalences.some((volume) => {
+      const lowEdge = crossingVolume(curve, indicator.low);
+      const highEdge = crossingVolume(curve, indicator.high);
+
+      if (lowEdge === null || highEdge === null) {
+        return false;
+      }
+
+      const from = Math.min(lowEdge, highEdge);
+      const to = Math.max(lowEdge, highEdge);
+      const slack = FIT_TOLERANCE * volume;
+
+      return (
+        to - from <= slack && from >= volume - slack && to <= volume + slack
+      );
+    })
   );
+}
+
+/**
+ * The indicator whose colour change comes nearest an equivalence, measured to
+ * the nearer end of its range. Only used once nothing fits, where it is the
+ * least bad compromise rather than a recommendation.
+ */
+export function closestIndicator(pHs: number[]): Indicator | null {
+  let best: { indicator: Indicator; distance: number } | null = null;
+
+  for (const pH of pHs) {
+    for (const indicator of INDICATORS) {
+      const distance = Math.min(
+        Math.abs(indicator.low - pH),
+        Math.abs(indicator.high - pH)
+      );
+
+      if (best === null || distance < best.distance) {
+        best = { indicator, distance };
+      }
+    }
+  }
+
+  return best?.indicator ?? null;
 }
