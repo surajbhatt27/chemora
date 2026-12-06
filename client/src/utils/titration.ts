@@ -95,12 +95,11 @@ export type TitrationPoint = {
 /** One proton's worth of the curve: where it goes, and how sharply. */
 export type EquivalencePoint = TitrationPoint & {
   /**
-   * pH 2% of the first equivalence volume below the equivalence volume, and the
-   * same distance above it. The same window for every proton, so the two ends
-   * compare; how far apart they are is how sharp the step is.
+   * How far the pH moves across a window 2% of the first equivalence volume
+   * either side of the step. The same window for every proton, so the values
+   * compare; a small one is a bend rather than a jump.
    */
-  before: number;
-  after: number;
+  jump: number;
 };
 
 export type TitrationState = {
@@ -261,8 +260,7 @@ function curveState(
       return {
         volume,
         pH: ph(volume),
-        before: ph(volume - window),
-        after: ph(volume + window),
+        jump: Math.abs(ph(volume + window) - ph(volume - window)),
       };
     }),
     halfEquivalenceVolume: firstVolume / 2,

@@ -12,14 +12,10 @@ import {
   getBaseTitration,
   getTitration,
   type BaseTitrationInput,
-  type EquivalencePoint,
   type TitrationInput,
 } from "./titration";
 
 const ACETIC = 1.8e-5;
-
-const jumpOf = (point: EquivalencePoint) =>
-  Math.abs(point.after - point.before);
 
 const acetic: TitrationInput = {
   constants: [ACETIC],
@@ -85,7 +81,7 @@ describe("weak acid titrated with a strong base", () => {
 
   it("jumps steeply across the equivalence point", () => {
     // The recorded window is 2% either side of the equivalence volume.
-    expect(jumpOf(state.equivalences[0])).toBeGreaterThan(2);
+    expect(state.equivalences[0].jump).toBeGreaterThan(2);
   });
 
   it("never falls as base is added", () => {
@@ -194,8 +190,8 @@ describe("diprotic acid", () => {
   });
 
   it("has a shallow second step, as an amphiprotic acid does", () => {
-    expect(jumpOf(state.equivalences[0])).toBeGreaterThan(0.5);
-    expect(jumpOf(state.equivalences[1])).toBeLessThan(0.2);
+    expect(state.equivalences[0].jump).toBeGreaterThan(0.5);
+    expect(state.equivalences[1].jump).toBeLessThan(0.2);
   });
 });
 
@@ -224,7 +220,7 @@ describe("three protons with well separated constants", () => {
 
   it("gives every step a visible jump", () => {
     state.equivalences.forEach((point) => {
-      expect(jumpOf(point)).toBeGreaterThan(0.2);
+      expect(point.jump).toBeGreaterThan(0.2);
     });
   });
 });
@@ -268,11 +264,11 @@ describe("triprotic acid", () => {
   });
 
   it("has a visible step at the first two protons only", () => {
-    expect(jumpOf(state.equivalences[0])).toBeGreaterThan(1);
-    expect(jumpOf(state.equivalences[1])).toBeGreaterThan(1);
+    expect(state.equivalences[0].jump).toBeGreaterThan(1);
+    expect(state.equivalences[1].jump).toBeGreaterThan(1);
     // Ka3 is small enough that PO4³- never dominates at this concentration,
     // so the third equivalence is a bend rather than a jump.
-    expect(jumpOf(state.equivalences[2])).toBeLessThan(0.1);
+    expect(state.equivalences[2].jump).toBeLessThan(0.1);
   });
 
   it("moves the second step from the two-proton answer", () => {
@@ -344,7 +340,7 @@ describe("weak base titrated with a strong acid", () => {
   });
 
   it("jumps steeply and never rises", () => {
-    expect(jumpOf(state.equivalences[0])).toBeGreaterThan(2);
+    expect(state.equivalences[0].jump).toBeGreaterThan(2);
 
     for (let index = 1; index < state.curve.length; index += 1) {
       expect(state.curve[index].pH).toBeLessThanOrEqual(
@@ -380,7 +376,7 @@ describe("water included", () => {
     // A micromolar acid has almost nothing left to give at equivalence.
     const dilute: TitrationInput = { ...acetic, acid: 1e-6, titrant: 1e-6 };
 
-    expect(jumpOf(getTitration(dilute).equivalences[0])).toBeLessThan(0.1);
+    expect(getTitration(dilute).equivalences[0].jump).toBeLessThan(0.1);
   });
 
   it("returns to neutral when the excess base is as dilute as the acid", () => {
