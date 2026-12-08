@@ -269,10 +269,11 @@ const CHART_FONT = 12;
 const SUBSCRIPT_DIGITS = ["₀", "₁", "₂", "₃", "₄", "₅", "₆", "₇", "₈", "₉"];
 
 /**
- * A step whose pH moves less than this across the measured window is a bend in
- * the curve, not a jump.
+ * A step whose pH moves less than this across its own window (2% of its own
+ * equivalence volume) is a bend in the curve, not a jump. Carbonate's second
+ * step moves 0.23 and is a bend; pyridine's only step moves 0.72 and is not.
  */
-const FLAT_JUMP = 0.15;
+const FLAT_JUMP = 0.3;
 
 const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth"];
 
