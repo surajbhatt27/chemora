@@ -28,7 +28,10 @@ const JUMP_HALF_WIDTH = 0.08;
 const JUMP_STEPS = 40;
 /** Samples per Veq1 along the gentler stretches between jumps. */
 const RUN_DENSITY = 30;
-/** How far either side of a jump it is measured, in Veq1 units. */
+/**
+ * How far either side of a jump it is measured, as a fraction of that step's
+ * own equivalence volume.
+ */
 const JUMP_SPAN = 0.02;
 
 /** Which way the pH runs as titrant goes in. */
@@ -249,13 +252,13 @@ function curveState(
   direction: TitrationDirection
 ): TitrationState {
   const segments = sampling(protons);
-  const window = firstVolume * JUMP_SPAN;
 
   return {
     pKa,
     direction,
     equivalences: pKa.map((_, index) => {
       const volume = firstVolume * (index + 1);
+      const window = volume * JUMP_SPAN;
 
       return {
         volume,
