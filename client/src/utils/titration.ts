@@ -29,7 +29,7 @@ const JUMP_STEPS = 40;
 /** Samples per Veq1 along the gentler stretches between jumps. */
 const RUN_DENSITY = 30;
 /**
- * How far either side of a jump it is measured, as a fraction of that step's
+ * How far either side of a step it is measured, as a fraction of that step's
  * own equivalence volume.
  */
 const JUMP_SPAN = 0.02;
@@ -98,9 +98,8 @@ export type TitrationPoint = {
 /** One proton's worth of the curve: where it goes, and how sharply. */
 export type EquivalencePoint = TitrationPoint & {
   /**
-   * How far the pH moves across a window 2% of the first equivalence volume
-   * either side of the step. The same window for every proton, so the values
-   * compare; a small one is a bend rather than a jump.
+   * How far the pH moves across a window 2% of this step's own equivalence
+   * volume either side of it. A small one is a bend rather than a jump.
    */
   jump: number;
 };
@@ -258,12 +257,13 @@ function curveState(
     direction,
     equivalences: pKa.map((_, index) => {
       const volume = firstVolume * (index + 1);
-      const window = volume * JUMP_SPAN;
 
       return {
         volume,
         pH: ph(volume),
-        jump: Math.abs(ph(volume + window) - ph(volume - window)),
+        jump: Math.abs(
+          ph(volume * (1 + JUMP_SPAN)) - ph(volume * (1 - JUMP_SPAN))
+        ),
       };
     }),
     halfEquivalenceVolume: firstVolume / 2,
