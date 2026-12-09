@@ -275,6 +275,10 @@ const SUBSCRIPT_DIGITS = ["₀", "₁", "₂", "₃", "₄", "₅", "₆", "₇"
  */
 const FLAT_JUMP = 0.3;
 
+/** A step the pH moves through steeply enough to read as a jump, not a bend. */
+const isJump = (step: TitrationState["equivalences"][number]) =>
+    step.jump >= FLAT_JUMP;
+
 const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth"];
 
 /** How a weak acid's equivalence point reads: its salt sets the pH. */
@@ -370,7 +374,7 @@ function TitrationCurve({
         ...state.equivalences.map((point, index) => {
             // A step the curve barely moves through gets a hollow mark and a
             // muted label, so it cannot read as a gap in the line.
-            const visible = point.jump >= FLAT_JUMP;
+            const visible = isJump(point);
 
             return {
                 id: `equivalence-${index}`,
@@ -586,7 +590,7 @@ function TitrationReading({ state }: { state: TitrationState }) {
                     ? "equivalence point"
                     : `${ORDINALS[index] ?? `${index + 1}th`} step`,
         }))
-        .filter(({ point }) => point.jump < FLAT_JUMP)
+        .filter(({ point }) => !isJump(point))
         .map(
             ({ point, label }) =>
                 ` The ${label} at ${formatQuantity(point.volume, 3)} mL is barely visible: the pH changes only ${point.jump.toFixed(2)} units across it.`
@@ -629,7 +633,7 @@ function TitrationSection({ mode }: { mode: TitrationMode }) {
         bands.length === 0
             ? closestIndicator(
                   equivalences
-                      .filter((point) => point.jump >= FLAT_JUMP)
+                      .filter(isJump)
                       .map((point) => point.pH)
               )
             : null;
