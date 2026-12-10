@@ -32,7 +32,13 @@ export default function ReactionBalancer() {
                     ignored; the balanced ones are calculated.
                 </p>
 
-                <div className="flex flex-col sm:flex-row gap-2">
+                <form
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        handleBalance();
+                    }}
+                    className="flex flex-col sm:flex-row gap-2"
+                >
                     <input
                         type="text"
                         placeholder="e.g., 2H2 + O2 → 2H2O"
@@ -41,12 +47,12 @@ export default function ReactionBalancer() {
                         className="flex-1 px-3 py-2 rounded-md border border-gray-700 bg-black text-white placeholder:text-gray-500 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500 transition-colors"
                     />
                     <button
-                        onClick={handleBalance}
+                        type="submit"
                         className="px-4 py-2 rounded-md bg-gray-700 text-white text-sm font-medium hover:bg-gray-600 transition-colors"
                     >
                         Balance
                     </button>
-                </div>
+                </form>
 
                 {error && (
                     <div className="mt-4 px-3 py-2 rounded-md bg-red-950/50 border border-red-800 text-red-400 text-sm">
