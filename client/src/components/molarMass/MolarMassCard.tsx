@@ -15,6 +15,8 @@ export default function MolarMassCard() {
         calculateMass,
     } = useMolarMass();
 
+    const canCalculate = !finalError && displayRows.length > 0;
+
     return (
         <div className="max-w-2xl mx-auto px-4 py-8">
             <div className="rounded-lg border border-gray-800 bg-black p-6">
@@ -25,25 +27,31 @@ export default function MolarMassCard() {
                     Enter a chemical formula to calculate its molar mass.
                 </p>
 
-                <ParsedResult
-                    formula={formula}
-                    displayRows={displayRows}
-                    finalError={finalError}
-                />
-
-                <FormulaInput
-                    formula={formula}
-                    onFormulaChange={setFormula}
-                />
-
-                <div className="flex items-center justify-between gap-3 mt-5 pt-4 border-t border-gray-800">
-                    <CalculateButton
-                        onClick={calculateMass}
-                        isCalculating={isCalculating}
-                        disabled={!!finalError || displayRows.length === 0}
+                <form
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        if (canCalculate) calculateMass();
+                    }}
+                >
+                    <ParsedResult
+                        formula={formula}
+                        displayRows={displayRows}
+                        finalError={finalError}
                     />
-                    <ResultDisplay displayResult={displayResult} />
-                </div>
+
+                    <FormulaInput
+                        formula={formula}
+                        onFormulaChange={setFormula}
+                    />
+
+                    <div className="flex items-center justify-between gap-3 mt-5 pt-4 border-t border-gray-800">
+                        <CalculateButton
+                            isCalculating={isCalculating}
+                            disabled={!canCalculate}
+                        />
+                        <ResultDisplay displayResult={displayResult} />
+                    </div>
+                </form>
             </div>
         </div>
     );

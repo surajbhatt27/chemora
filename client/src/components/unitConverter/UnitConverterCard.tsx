@@ -2,8 +2,36 @@ import { useState } from "react";
 import { getMolarMass } from "../../utils/molarMass";
 import { readFormula } from "../../utils/parseFormula";
 
+type ConverterType = "mole" | "molarity" | "temperature" | "pressure";
+
+/** Molar volume of an ideal gas at STP (0 °C, 1 atm). */
+const MOLAR_VOLUME = 22.414;
+
+const ABSOLUTE_ZERO = "Temperature cannot be below absolute zero (0 K, −273.15 °C).";
+
+const INPUT_CLASS =
+    "w-full px-3 py-2 rounded-md border border-gray-700 bg-black text-white placeholder:text-gray-500 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500";
+
+/** A typed value, or null when the text is not a number. */
+function readValue(text: string): number | null {
+    const value = parseFloat(text);
+    return Number.isNaN(value) ? null : value;
+}
+
+/** Why a value cannot be used, or null when it can. */
+function valueProblem(
+    value: number,
+    kind: "amount" | "pressure" | "kelvin"
+): string | null {
+    if (!Number.isFinite(value)) return "That value is too large to use.";
+    if (kind === "kelvin" && value < 0) return ABSOLUTE_ZERO;
+    if (kind === "amount" && value < 0) return "Enter an amount of 0 or more.";
+    if (kind === "pressure" && value < 0) return "Enter a pressure of 0 or more.";
+    return null;
+}
+
 export default function UnitConverterCard() {
-    const [converterType, setConverterType] = useState<"mole" | "temperature" | "pressure" | "molarity">("mole");
+    const [converterType, setConverterType] = useState<ConverterType>("mole");
 
     // Mole converter state
     const [formula, setFormula] = useState("");
@@ -27,6 +55,9 @@ export default function UnitConverterCard() {
     const [molarityVolume, setMolarityVolume] = useState("");
     const [molarityConcentration, setMolarityConcentration] = useState("");
 
+    // A refused value explains itself here instead of filling the other fields.
+    const [error, setError] = useState("");
+
     const molarMass = getMolarMass(formula);
 
     // getMolarMass only reports "no result", so ask the parser why it refused:
@@ -34,174 +65,278 @@ export default function UnitConverterCard() {
     const formulaError =
         formula.trim() && molarMass === 0 ? readFormula(formula).error : null;
 
+    const switchTo = (type: ConverterType) => {
+        setConverterType(type);
+        setError("");
+    };
+
     const handleMolesChange = (val: string) => {
         setMoles(val);
-        const molesNum = parseFloat(val);
-        if (!isNaN(molesNum) && molarMass) {
-            setGrams((molesNum * molarMass).toString());
-            setLiters((molesNum * 22.414).toString());
-        } else {
-            setGrams("");
-            setLiters("");
+        setError("");
+        setGrams("");
+        setLiters("");
+
+        const molesNum = readValue(val);
+        if (molesNum === null) return;
+
+        const problem = valueProblem(molesNum, "amount");
+        if (problem) {
+            setError(problem);
+            return;
         }
+
+        if (!molarMass) return;
+
+        setGrams((molesNum * molarMass).toString());
+        setLiters((molesNum * MOLAR_VOLUME).toString());
     };
 
     const handleGramsChange = (val: string) => {
         setGrams(val);
-        const gramsNum = parseFloat(val);
-        if (!isNaN(gramsNum) && molarMass) {
-            const molesNum = gramsNum / molarMass;
-            setMoles(molesNum.toString());
-            setLiters((molesNum * 22.414).toString());
-        } else {
-            setMoles("");
-            setLiters("");
+        setError("");
+        setMoles("");
+        setLiters("");
+
+        const gramsNum = readValue(val);
+        if (gramsNum === null) return;
+
+        const problem = valueProblem(gramsNum, "amount");
+        if (problem) {
+            setError(problem);
+            return;
         }
+
+        if (!molarMass) return;
+
+        const molesNum = gramsNum / molarMass;
+        setMoles(molesNum.toString());
+        setLiters((molesNum * MOLAR_VOLUME).toString());
     };
 
     const handleLitersChange = (val: string) => {
         setLiters(val);
-        const litersNum = parseFloat(val);
-        if (!isNaN(litersNum)) {
-            const molesNum = litersNum / 22.414;
-            setMoles(molesNum.toString());
-            if (molarMass) {
-                setGrams((molesNum * molarMass).toString());
-            }
-        } else {
-            setMoles("");
-            setGrams("");
+        setError("");
+        setMoles("");
+        setGrams("");
+
+        const litersNum = readValue(val);
+        if (litersNum === null) return;
+
+        const problem = valueProblem(litersNum, "amount");
+        if (problem) {
+            setError(problem);
+            return;
         }
+
+        const molesNum = litersNum / MOLAR_VOLUME;
+        setMoles(molesNum.toString());
+
+        if (molarMass) setGrams((molesNum * molarMass).toString());
     };
 
     // Molarity calculations
     const updateMolarityFromMoles = (val: string) => {
         setMolarityMoles(val);
-        const m = parseFloat(val);
-        const v = parseFloat(molarityVolume);
-        if (!isNaN(m) && !isNaN(v) && v > 0) {
-            setMolarityConcentration((m / v).toString());
-        } else {
-            setMolarityConcentration("");
+        setError("");
+        setMolarityConcentration("");
+
+        const m = readValue(val);
+        const v = readValue(molarityVolume);
+
+        if (m === null) return;
+
+        const problem = valueProblem(m, "amount");
+        if (problem) {
+            setError(problem);
+            return;
         }
+
+        if (v === null || v <= 0) return;
+
+        setMolarityConcentration((m / v).toString());
     };
 
     const updateMolarityFromVolume = (val: string) => {
         setMolarityVolume(val);
-        const v = parseFloat(val);
-        const m = parseFloat(molarityMoles);
-        if (!isNaN(m) && !isNaN(v) && v > 0) {
-            setMolarityConcentration((m / v).toString());
-        } else {
-            setMolarityConcentration("");
+        setError("");
+        setMolarityConcentration("");
+
+        const v = readValue(val);
+        if (v === null) return;
+
+        if (v <= 0) {
+            setError("Enter a volume greater than 0.");
+            return;
         }
+
+        const m = readValue(molarityMoles);
+        if (m === null) return;
+
+        setMolarityConcentration((m / v).toString());
     };
 
     const updateMolarityFromConcentration = (val: string) => {
         setMolarityConcentration(val);
-        const c = parseFloat(val);
-        const v = parseFloat(molarityVolume);
-        if (!isNaN(c) && !isNaN(v) && v > 0) {
-            setMolarityMoles((c * v).toString());
-        } else {
-            setMolarityMoles("");
+        setError("");
+        setMolarityMoles("");
+
+        const c = readValue(val);
+        if (c === null) return;
+
+        const problem = valueProblem(c, "amount");
+        if (problem) {
+            setError(problem);
+            return;
         }
+
+        const v = readValue(molarityVolume);
+        if (v === null || v <= 0) return;
+
+        setMolarityMoles((c * v).toString());
     };
 
     // Temperature conversions
     const updateFromCelsius = (val: string) => {
         setCelsius(val);
-        const c = parseFloat(val);
-        if (!isNaN(c)) {
-            setFahrenheit(((c * 9 / 5) + 32).toString());
-            setKelvin((c + 273.15).toString());
-        } else {
-            setFahrenheit("");
-            setKelvin("");
+        setError("");
+        setFahrenheit("");
+        setKelvin("");
+
+        const c = readValue(val);
+        if (c === null) return;
+
+        if (c < -273.15) {
+            setError(ABSOLUTE_ZERO);
+            return;
         }
+
+        setFahrenheit(((c * 9) / 5 + 32).toString());
+        setKelvin((c + 273.15).toString());
     };
 
     const updateFromFahrenheit = (val: string) => {
         setFahrenheit(val);
-        const f = parseFloat(val);
-        if (!isNaN(f)) {
-            const c = (f - 32) * 5 / 9;
-            setCelsius(c.toString());
-            setKelvin((c + 273.15).toString());
-        } else {
-            setCelsius("");
-            setKelvin("");
+        setError("");
+        setCelsius("");
+        setKelvin("");
+
+        const f = readValue(val);
+        if (f === null) return;
+
+        const c = ((f - 32) * 5) / 9;
+
+        if (c + 273.15 < 0) {
+            setError(ABSOLUTE_ZERO);
+            return;
         }
+
+        setCelsius(c.toString());
+        setKelvin((c + 273.15).toString());
     };
 
     const updateFromKelvin = (val: string) => {
         setKelvin(val);
-        const k = parseFloat(val);
-        if (!isNaN(k)) {
-            const c = k - 273.15;
-            setCelsius(c.toString());
-            setFahrenheit(((c * 9 / 5) + 32).toString());
-        } else {
-            setCelsius("");
-            setFahrenheit("");
+        setError("");
+        setCelsius("");
+        setFahrenheit("");
+
+        const k = readValue(val);
+        if (k === null) return;
+
+        const problem = valueProblem(k, "kelvin");
+        if (problem) {
+            setError(problem);
+            return;
         }
+
+        const c = k - 273.15;
+        setCelsius(c.toString());
+        setFahrenheit(((c * 9) / 5 + 32).toString());
     };
 
     // Pressure conversions
     const updateFromAtm = (val: string) => {
         setAtm(val);
-        const a = parseFloat(val);
-        if (!isNaN(a)) {
-            setMmHg((a * 760).toString());
-            setKpa((a * 101.325).toString());
-            setTorr((a * 760).toString());
-        } else {
-            setMmHg("");
-            setKpa("");
-            setTorr("");
+        setError("");
+        setMmHg("");
+        setKpa("");
+        setTorr("");
+
+        const a = readValue(val);
+        if (a === null) return;
+
+        const problem = valueProblem(a, "pressure");
+        if (problem) {
+            setError(problem);
+            return;
         }
+
+        setMmHg((a * 760).toString());
+        setKpa((a * 101.325).toString());
+        setTorr((a * 760).toString());
     };
 
     const updateFromMmHg = (val: string) => {
         setMmHg(val);
-        const mm = parseFloat(val);
-        if (!isNaN(mm)) {
-            setAtm((mm / 760).toString());
-            setKpa((mm * 101.325 / 760).toString());
-            setTorr(mm.toString());
-        } else {
-            setAtm("");
-            setKpa("");
-            setTorr("");
+        setError("");
+        setAtm("");
+        setKpa("");
+        setTorr("");
+
+        const mm = readValue(val);
+        if (mm === null) return;
+
+        const problem = valueProblem(mm, "pressure");
+        if (problem) {
+            setError(problem);
+            return;
         }
+
+        setAtm((mm / 760).toString());
+        setKpa(((mm * 101.325) / 760).toString());
+        setTorr(mm.toString());
     };
 
     const updateFromKpa = (val: string) => {
         setKpa(val);
-        const k = parseFloat(val);
-        if (!isNaN(k)) {
-            setAtm((k / 101.325).toString());
-            setMmHg((k * 760 / 101.325).toString());
-            setTorr((k * 760 / 101.325).toString());
-        } else {
-            setAtm("");
-            setMmHg("");
-            setTorr("");
+        setError("");
+        setAtm("");
+        setMmHg("");
+        setTorr("");
+
+        const k = readValue(val);
+        if (k === null) return;
+
+        const problem = valueProblem(k, "pressure");
+        if (problem) {
+            setError(problem);
+            return;
         }
+
+        setAtm((k / 101.325).toString());
+        setMmHg(((k * 760) / 101.325).toString());
+        setTorr(((k * 760) / 101.325).toString());
     };
 
     const updateFromTorr = (val: string) => {
         setTorr(val);
-        const t = parseFloat(val);
-        if (!isNaN(t)) {
-            setAtm((t / 760).toString());
-            setMmHg(t.toString());
-            setKpa((t * 101.325 / 760).toString());
-        } else {
-            setAtm("");
-            setMmHg("");
-            setKpa("");
+        setError("");
+        setAtm("");
+        setMmHg("");
+        setKpa("");
+
+        const t = readValue(val);
+        if (t === null) return;
+
+        const problem = valueProblem(t, "pressure");
+        if (problem) {
+            setError(problem);
+            return;
         }
+
+        setAtm((t / 760).toString());
+        setMmHg(t.toString());
+        setKpa(((t * 101.325) / 760).toString());
     };
 
     return (
@@ -215,7 +350,7 @@ export default function UnitConverterCard() {
                 {/* Converter Type Tabs */}
                 <div className="flex flex-wrap gap-2 mb-6 border-b border-gray-800 pb-3">
                     <button
-                        onClick={() => setConverterType("mole")}
+                        onClick={() => switchTo("mole")}
                         className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${converterType === "mole"
                                 ? "bg-gray-700 text-white"
                                 : "text-gray-400 hover:bg-gray-900 hover:text-white"
@@ -224,7 +359,7 @@ export default function UnitConverterCard() {
                         Mole Converter
                     </button>
                     <button
-                        onClick={() => setConverterType("molarity")}
+                        onClick={() => switchTo("molarity")}
                         className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${converterType === "molarity"
                                 ? "bg-gray-700 text-white"
                                 : "text-gray-400 hover:bg-gray-900 hover:text-white"
@@ -233,7 +368,7 @@ export default function UnitConverterCard() {
                         Molarity
                     </button>
                     <button
-                        onClick={() => setConverterType("temperature")}
+                        onClick={() => switchTo("temperature")}
                         className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${converterType === "temperature"
                                 ? "bg-gray-700 text-white"
                                 : "text-gray-400 hover:bg-gray-900 hover:text-white"
@@ -242,7 +377,7 @@ export default function UnitConverterCard() {
                         Temperature
                     </button>
                     <button
-                        onClick={() => setConverterType("pressure")}
+                        onClick={() => switchTo("pressure")}
                         className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${converterType === "pressure"
                                 ? "bg-gray-700 text-white"
                                 : "text-gray-400 hover:bg-gray-900 hover:text-white"
@@ -252,19 +387,33 @@ export default function UnitConverterCard() {
                     </button>
                 </div>
 
+                {error && (
+                    <div
+                        role="alert"
+                        className="mb-4 px-3 py-2 rounded-md bg-red-950/50 border border-red-800 text-red-400 text-sm"
+                    >
+                        {error}
+                    </div>
+                )}
+
                 {/* Mole Converter */}
                 {converterType === "mole" && (
                     <div className="space-y-4">
                         <div>
-                            <label className="block text-xs font-medium text-gray-500 mb-1">
+                            <label
+                                htmlFor="converter-formula"
+                                className="block text-xs font-medium text-gray-500 mb-1"
+                            >
                                 Chemical Formula
                             </label>
                             <div className="flex flex-col sm:flex-row gap-2">
                                 <input
+                                    id="converter-formula"
                                     type="text"
                                     value={formula}
                                     onChange={(e) => {
                                         setFormula(e.target.value);
+                                        setError("");
                                         setMoles("");
                                         setGrams("");
                                         setLiters("");
@@ -283,41 +432,53 @@ export default function UnitConverterCard() {
                         {formula && molarMass > 0 && (
                             <>
                                 <div>
-                                    <label className="block text-xs font-medium text-gray-500 mb-1">
+                                    <label
+                                        htmlFor="converter-moles"
+                                        className="block text-xs font-medium text-gray-500 mb-1"
+                                    >
                                         Moles (mol)
                                     </label>
                                     <input
+                                        id="converter-moles"
                                         type="text"
                                         value={moles}
                                         onChange={(e) => handleMolesChange(e.target.value)}
                                         placeholder="Enter moles"
-                                        className="w-full px-3 py-2 rounded-md border border-gray-700 bg-black text-white placeholder:text-gray-500 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500"
+                                        className={INPUT_CLASS}
                                     />
                                 </div>
 
                                 <div>
-                                    <label className="block text-xs font-medium text-gray-500 mb-1">
+                                    <label
+                                        htmlFor="converter-grams"
+                                        className="block text-xs font-medium text-gray-500 mb-1"
+                                    >
                                         Grams (g)
                                     </label>
                                     <input
+                                        id="converter-grams"
                                         type="text"
                                         value={grams}
                                         onChange={(e) => handleGramsChange(e.target.value)}
                                         placeholder="Enter grams"
-                                        className="w-full px-3 py-2 rounded-md border border-gray-700 bg-black text-white placeholder:text-gray-500 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500"
+                                        className={INPUT_CLASS}
                                     />
                                 </div>
 
                                 <div>
-                                    <label className="block text-xs font-medium text-gray-500 mb-1">
+                                    <label
+                                        htmlFor="converter-litres"
+                                        className="block text-xs font-medium text-gray-500 mb-1"
+                                    >
                                         Liters at STP (L)
                                     </label>
                                     <input
+                                        id="converter-litres"
                                         type="text"
                                         value={liters}
                                         onChange={(e) => handleLitersChange(e.target.value)}
                                         placeholder="Enter liters"
-                                        className="w-full px-3 py-2 rounded-md border border-gray-700 bg-black text-white placeholder:text-gray-500 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500"
+                                        className={INPUT_CLASS}
                                     />
                                     <p className="text-xs text-gray-600 mt-1">
                                         STP = 0°C, 1 atm (22.414 L/mol)
@@ -328,8 +489,7 @@ export default function UnitConverterCard() {
 
                         {formula && molarMass === 0 && (
                             <div className="px-3 py-2 rounded-md bg-red-950/50 border border-red-800 text-red-400 text-sm">
-                                {formulaError ??
-                                    "Invalid formula or element not found"}
+                                {formulaError ?? "Invalid formula or element not found"}
                             </div>
                         )}
                     </div>
@@ -339,47 +499,57 @@ export default function UnitConverterCard() {
                 {converterType === "molarity" && (
                     <div className="space-y-4">
                         <div className="mb-3 p-3 rounded-md bg-gray-900/50 border border-gray-800">
-                            <p className="text-sm text-gray-300 text-center">
-                                M = moles / liters
-                            </p>
+                            <p className="text-sm text-gray-300 text-center">M = moles / liters</p>
                         </div>
 
                         <div>
-                            <label className="block text-xs font-medium text-gray-500 mb-1">
+                            <label
+                                htmlFor="converter-molarity-moles"
+                                className="block text-xs font-medium text-gray-500 mb-1"
+                            >
                                 Moles (mol)
                             </label>
                             <input
+                                id="converter-molarity-moles"
                                 type="text"
                                 value={molarityMoles}
                                 onChange={(e) => updateMolarityFromMoles(e.target.value)}
                                 placeholder="Enter moles"
-                                className="w-full px-3 py-2 rounded-md border border-gray-700 bg-black text-white placeholder:text-gray-500 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500"
+                                className={INPUT_CLASS}
                             />
                         </div>
 
                         <div>
-                            <label className="block text-xs font-medium text-gray-500 mb-1">
+                            <label
+                                htmlFor="converter-molarity-volume"
+                                className="block text-xs font-medium text-gray-500 mb-1"
+                            >
                                 Volume (L)
                             </label>
                             <input
+                                id="converter-molarity-volume"
                                 type="text"
                                 value={molarityVolume}
                                 onChange={(e) => updateMolarityFromVolume(e.target.value)}
                                 placeholder="Enter volume in liters"
-                                className="w-full px-3 py-2 rounded-md border border-gray-700 bg-black text-white placeholder:text-gray-500 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500"
+                                className={INPUT_CLASS}
                             />
                         </div>
 
                         <div>
-                            <label className="block text-xs font-medium text-gray-500 mb-1">
+                            <label
+                                htmlFor="converter-molarity"
+                                className="block text-xs font-medium text-gray-500 mb-1"
+                            >
                                 Molarity (mol/L)
                             </label>
                             <input
+                                id="converter-molarity"
                                 type="text"
                                 value={molarityConcentration}
                                 onChange={(e) => updateMolarityFromConcentration(e.target.value)}
                                 placeholder="Enter concentration"
-                                className="w-full px-3 py-2 rounded-md border border-gray-700 bg-black text-white placeholder:text-gray-500 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500"
+                                className={INPUT_CLASS}
                             />
                         </div>
                     </div>
@@ -389,41 +559,53 @@ export default function UnitConverterCard() {
                 {converterType === "temperature" && (
                     <div className="space-y-4">
                         <div>
-                            <label className="block text-xs font-medium text-gray-500 mb-1">
+                            <label
+                                htmlFor="converter-celsius"
+                                className="block text-xs font-medium text-gray-500 mb-1"
+                            >
                                 Celsius (°C)
                             </label>
                             <input
+                                id="converter-celsius"
                                 type="text"
                                 value={celsius}
                                 onChange={(e) => updateFromCelsius(e.target.value)}
                                 placeholder="Enter Celsius"
-                                className="w-full px-3 py-2 rounded-md border border-gray-700 bg-black text-white placeholder:text-gray-500 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500"
+                                className={INPUT_CLASS}
                             />
                         </div>
 
                         <div>
-                            <label className="block text-xs font-medium text-gray-500 mb-1">
+                            <label
+                                htmlFor="converter-fahrenheit"
+                                className="block text-xs font-medium text-gray-500 mb-1"
+                            >
                                 Fahrenheit (°F)
                             </label>
                             <input
+                                id="converter-fahrenheit"
                                 type="text"
                                 value={fahrenheit}
                                 onChange={(e) => updateFromFahrenheit(e.target.value)}
                                 placeholder="Enter Fahrenheit"
-                                className="w-full px-3 py-2 rounded-md border border-gray-700 bg-black text-white placeholder:text-gray-500 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500"
+                                className={INPUT_CLASS}
                             />
                         </div>
 
                         <div>
-                            <label className="block text-xs font-medium text-gray-500 mb-1">
+                            <label
+                                htmlFor="converter-kelvin"
+                                className="block text-xs font-medium text-gray-500 mb-1"
+                            >
                                 Kelvin (K)
                             </label>
                             <input
+                                id="converter-kelvin"
                                 type="text"
                                 value={kelvin}
                                 onChange={(e) => updateFromKelvin(e.target.value)}
                                 placeholder="Enter Kelvin"
-                                className="w-full px-3 py-2 rounded-md border border-gray-700 bg-black text-white placeholder:text-gray-500 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500"
+                                className={INPUT_CLASS}
                             />
                         </div>
                     </div>
@@ -433,54 +615,70 @@ export default function UnitConverterCard() {
                 {converterType === "pressure" && (
                     <div className="space-y-4">
                         <div>
-                            <label className="block text-xs font-medium text-gray-500 mb-1">
+                            <label
+                                htmlFor="converter-atm"
+                                className="block text-xs font-medium text-gray-500 mb-1"
+                            >
                                 Atmosphere (atm)
                             </label>
                             <input
+                                id="converter-atm"
                                 type="text"
                                 value={atm}
                                 onChange={(e) => updateFromAtm(e.target.value)}
                                 placeholder="Enter atm"
-                                className="w-full px-3 py-2 rounded-md border border-gray-700 bg-black text-white placeholder:text-gray-500 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500"
+                                className={INPUT_CLASS}
                             />
                         </div>
 
                         <div>
-                            <label className="block text-xs font-medium text-gray-500 mb-1">
+                            <label
+                                htmlFor="converter-mmhg"
+                                className="block text-xs font-medium text-gray-500 mb-1"
+                            >
                                 mmHg (torr)
                             </label>
                             <input
+                                id="converter-mmhg"
                                 type="text"
                                 value={mmHg}
                                 onChange={(e) => updateFromMmHg(e.target.value)}
                                 placeholder="Enter mmHg"
-                                className="w-full px-3 py-2 rounded-md border border-gray-700 bg-black text-white placeholder:text-gray-500 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500"
+                                className={INPUT_CLASS}
                             />
                         </div>
 
                         <div>
-                            <label className="block text-xs font-medium text-gray-500 mb-1">
+                            <label
+                                htmlFor="converter-kpa"
+                                className="block text-xs font-medium text-gray-500 mb-1"
+                            >
                                 kPa
                             </label>
                             <input
+                                id="converter-kpa"
                                 type="text"
                                 value={kPa}
                                 onChange={(e) => updateFromKpa(e.target.value)}
                                 placeholder="Enter kPa"
-                                className="w-full px-3 py-2 rounded-md border border-gray-700 bg-black text-white placeholder:text-gray-500 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500"
+                                className={INPUT_CLASS}
                             />
                         </div>
 
                         <div>
-                            <label className="block text-xs font-medium text-gray-500 mb-1">
+                            <label
+                                htmlFor="converter-torr"
+                                className="block text-xs font-medium text-gray-500 mb-1"
+                            >
                                 torr
                             </label>
                             <input
+                                id="converter-torr"
                                 type="text"
                                 value={torr}
                                 onChange={(e) => updateFromTorr(e.target.value)}
                                 placeholder="Enter torr"
-                                className="w-full px-3 py-2 rounded-md border border-gray-700 bg-black text-white placeholder:text-gray-500 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500"
+                                className={INPUT_CLASS}
                             />
                         </div>
                     </div>
