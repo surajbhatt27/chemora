@@ -6,7 +6,7 @@ import { Hexagon, Menu, X, Scale, FlaskConical, Grid3x3, Repeat, PieChart, Atom,
 export default function Navbar() {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const linkStyle = "px-3 py-1.5 rounded-md text-sm font-medium whitespace-nowrap transition-colors";
-    const mobileLinkStyle = "flex items-center gap-3 px-4 py-2 rounded-md text-base font-medium transition-colors";
+    const mobileLinkStyle = "flex items-center gap-3 px-4 py-3 min-h-12 rounded-md text-base font-medium transition-colors";
 
     return (
         <nav className="border-b border-gray-800 bg-black sticky top-0 z-50">
@@ -123,20 +123,25 @@ export default function Navbar() {
                 {/* Mobile Menu Button */}
                 <button
                     onClick={() => setIsMenuOpen(!isMenuOpen)}
-                    className="lg:hidden p-2 rounded-md hover:bg-gray-900 transition-colors"
+                    className="lg:hidden flex items-center justify-center min-w-11 min-h-11 p-2 rounded-md hover:bg-gray-900 transition-colors"
                     aria-label="Toggle menu"
+                    aria-expanded={isMenuOpen}
+                    aria-controls="mobile-menu"
                 >
                     {isMenuOpen ? (
-                        <X className="w-5 h-5 text-white" />
+                        <X className="w-6 h-6 text-white" />
                     ) : (
-                        <Menu className="w-5 h-5 text-white" />
+                        <Menu className="w-6 h-6 text-white" />
                     )}
                 </button>
             </div>
 
             {/* Mobile Dropdown Menu */}
             {isMenuOpen && (
-                <div className="lg:hidden border-t border-gray-800 bg-black py-2 px-4">
+                <div
+                    id="mobile-menu"
+                    className="lg:hidden border-t border-gray-800 bg-black py-2 px-4"
+                >
                     <div className="flex flex-col gap-1">
                         <NavLink
                             to="/balance"

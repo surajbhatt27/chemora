@@ -130,31 +130,24 @@ export default function PeriodicTable() {
         </div>
       </div>
 
-      {/* MOBILE VIEW */}
+      {/* MOBILE VIEW: a compact grid of all 118 tiles */}
       <div className="md:hidden">
-        <div className="space-y-1.5">
+        <div className="grid grid-cols-6 gap-1">
           {filteredElements.map((el) => {
             const colorClass = categoryColors[el.category];
             return (
               <button
                 key={`mobile-${el.atomicNumber}`}
                 onClick={() => setSelectedElement(el)}
-                className={`w-full flex items-center justify-between p-3 rounded-lg border transition-colors ${colorClass}`}
+                aria-label={`${el.name}, symbol ${el.symbol}, atomic number ${el.atomicNumber}`}
+                className={`min-h-12 flex flex-col items-center justify-center rounded border px-0.5 py-1 transition-colors ${colorClass}`}
               >
-                <div className="flex items-center gap-3">
-                  <div className="w-10 text-center">
-                    <div className="text-xs text-gray-400">{el.atomicNumber}</div>
-                    <div className="text-base font-bold text-white">{el.symbol}</div>
-                  </div>
-                  <div className="text-left">
-                    <div className="text-white text-sm font-medium">{el.name}</div>
-                    <div className="text-xs text-gray-400 capitalize">{el.category}</div>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <div className="text-xs text-gray-300 font-mono">{el.atomicMass.toFixed(2)}</div>
-                  <div className="text-[10px] text-gray-500">g/mol</div>
-                </div>
+                <span className="text-[9px] leading-none text-gray-400">
+                  {el.atomicNumber}
+                </span>
+                <span className="text-sm leading-tight font-bold text-white">
+                  {el.symbol}
+                </span>
               </button>
             );
           })}
