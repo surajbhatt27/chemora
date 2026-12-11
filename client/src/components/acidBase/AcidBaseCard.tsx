@@ -249,11 +249,12 @@ function ResultPanel({
 
 const CHART = {
     width: 340,
-    height: 214,
+    height: 230,
     left: 38,
     right: 10,
     top: 10,
-    bottom: 30,
+    // Room for the volume ticks and, below them, the axis title.
+    bottom: 46,
 };
 
 const CHART_PH = 14;
@@ -524,7 +525,7 @@ function TitrationCurve({
                 <text
                     key={volume}
                     x={x(volume)}
-                    y={plotBottom + 14}
+                    y={plotBottom + 15}
                     textAnchor={
                         index === 0
                             ? "start"
@@ -541,7 +542,7 @@ function TitrationCurve({
             ))}
             <text
                 x={CHART.left + plotWidth / 2}
-                y={CHART.height - 4}
+                y={CHART.height - 6}
                 textAnchor="middle"
                 fontSize={CHART_FONT}
                 fill="currentColor"

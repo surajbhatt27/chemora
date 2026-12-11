@@ -1,34 +1,22 @@
 import { useState } from "react";
 import { getMolarMass } from "../../utils/molarMass";
 import { readFormula } from "../../utils/parseFormula";
+import {
+    kelvinFrom,
+    readValue,
+    temperatureProblem,
+    valueProblem,
+    type TemperatureUnit,
+    type ValueKind,
+} from "../../utils/converterValues";
 
 type ConverterType = "mole" | "molarity" | "temperature" | "pressure";
 
 /** Molar volume of an ideal gas at STP (0 °C, 1 atm). */
 const MOLAR_VOLUME = 22.414;
 
-const ABSOLUTE_ZERO = "Temperature cannot be below absolute zero (0 K, −273.15 °C).";
-
 const INPUT_CLASS =
     "w-full px-3 py-2 rounded-md border border-gray-700 bg-black text-white placeholder:text-gray-500 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500";
-
-/** A typed value, or null when the text is not a number. */
-function readValue(text: string): number | null {
-    const value = parseFloat(text);
-    return Number.isNaN(value) ? null : value;
-}
-
-/** Why a value cannot be used, or null when it can. */
-function valueProblem(
-    value: number,
-    kind: "amount" | "pressure" | "kelvin"
-): string | null {
-    if (!Number.isFinite(value)) return "That value is too large to use.";
-    if (kind === "kelvin" && value < 0) return ABSOLUTE_ZERO;
-    if (kind === "amount" && value < 0) return "Enter an amount of 0 or more.";
-    if (kind === "pressure" && value < 0) return "Enter a pressure of 0 or more.";
-    return null;
-}
 
 export default function UnitConverterCard() {
     const [converterType, setConverterType] = useState<ConverterType>("mole");
@@ -70,273 +58,271 @@ export default function UnitConverterCard() {
         setError("");
     };
 
-    const handleMolesChange = (val: string) => {
-        setMoles(val);
+    /**
+     * Clears the fields the caller cannot fill, reads the typed value, and
+     * refuses it with a reason. For a usable value, `fill` writes the
+     * converted fields.
+     */
+    const apply = (
+        raw: string,
+        clear: () => void,
+        problemOf: (value: number) => string | null,
+        fill: (value: number) => void
+    ) => {
         setError("");
-        setGrams("");
-        setLiters("");
+        clear();
 
-        const molesNum = readValue(val);
-        if (molesNum === null) return;
+        const value = readValue(raw);
+        if (value === null) return;
 
-        const problem = valueProblem(molesNum, "amount");
+        const problem = problemOf(value);
         if (problem) {
             setError(problem);
             return;
         }
 
-        if (!molarMass) return;
+        fill(value);
+    };
 
-        setGrams((molesNum * molarMass).toString());
-        setLiters((molesNum * MOLAR_VOLUME).toString());
+    /** A value with an amount, pressure or volume limit. */
+    const update = (
+        raw: string,
+        kind: ValueKind,
+        clear: () => void,
+        fill: (value: number) => void
+    ) => apply(raw, clear, (value) => valueProblem(value, kind), fill);
+
+    // Temperature needs the value in kelvin for the check and for the fill.
+    const updateTemperature = (
+        raw: string,
+        unit: TemperatureUnit,
+        clear: () => void,
+        fill: (value: number, kelvin: number) => void
+    ) =>
+        apply(
+            raw,
+            clear,
+            (value) => temperatureProblem(value, unit),
+            (value) => fill(value, kelvinFrom(value, unit))
+        );
+
+    // Mole conversions
+    const handleMolesChange = (val: string) => {
+        setMoles(val);
+        update(
+            val,
+            "amount",
+            () => {
+                setGrams("");
+                setLiters("");
+            },
+            (moleCount) => {
+                if (!molarMass) return;
+                setGrams((moleCount * molarMass).toString());
+                setLiters((moleCount * MOLAR_VOLUME).toString());
+            }
+        );
     };
 
     const handleGramsChange = (val: string) => {
         setGrams(val);
-        setError("");
-        setMoles("");
-        setLiters("");
-
-        const gramsNum = readValue(val);
-        if (gramsNum === null) return;
-
-        const problem = valueProblem(gramsNum, "amount");
-        if (problem) {
-            setError(problem);
-            return;
-        }
-
-        if (!molarMass) return;
-
-        const molesNum = gramsNum / molarMass;
-        setMoles(molesNum.toString());
-        setLiters((molesNum * MOLAR_VOLUME).toString());
+        update(
+            val,
+            "amount",
+            () => {
+                setMoles("");
+                setLiters("");
+            },
+            (gramCount) => {
+                if (!molarMass) return;
+                const moleCount = gramCount / molarMass;
+                setMoles(moleCount.toString());
+                setLiters((moleCount * MOLAR_VOLUME).toString());
+            }
+        );
     };
 
     const handleLitersChange = (val: string) => {
         setLiters(val);
-        setError("");
-        setMoles("");
-        setGrams("");
-
-        const litersNum = readValue(val);
-        if (litersNum === null) return;
-
-        const problem = valueProblem(litersNum, "amount");
-        if (problem) {
-            setError(problem);
-            return;
-        }
-
-        const molesNum = litersNum / MOLAR_VOLUME;
-        setMoles(molesNum.toString());
-
-        if (molarMass) setGrams((molesNum * molarMass).toString());
+        update(
+            val,
+            "amount",
+            () => {
+                setMoles("");
+                setGrams("");
+            },
+            (litreCount) => {
+                const moleCount = litreCount / MOLAR_VOLUME;
+                setMoles(moleCount.toString());
+                if (molarMass) setGrams((moleCount * molarMass).toString());
+            }
+        );
     };
 
-    // Molarity calculations
+    // Molarity conversions
     const updateMolarityFromMoles = (val: string) => {
         setMolarityMoles(val);
-        setError("");
-        setMolarityConcentration("");
-
-        const m = readValue(val);
-        const v = readValue(molarityVolume);
-
-        if (m === null) return;
-
-        const problem = valueProblem(m, "amount");
-        if (problem) {
-            setError(problem);
-            return;
-        }
-
-        if (v === null || v <= 0) return;
-
-        setMolarityConcentration((m / v).toString());
+        update(
+            val,
+            "amount",
+            () => setMolarityConcentration(""),
+            (moleCount) => {
+                const volume = readValue(molarityVolume);
+                if (volume === null || volume <= 0) return;
+                setMolarityConcentration((moleCount / volume).toString());
+            }
+        );
     };
 
     const updateMolarityFromVolume = (val: string) => {
         setMolarityVolume(val);
-        setError("");
-        setMolarityConcentration("");
-
-        const v = readValue(val);
-        if (v === null) return;
-
-        if (v <= 0) {
-            setError("Enter a volume greater than 0.");
-            return;
-        }
-
-        const m = readValue(molarityMoles);
-        if (m === null) return;
-
-        setMolarityConcentration((m / v).toString());
+        update(
+            val,
+            "volume",
+            () => setMolarityConcentration(""),
+            (volume) => {
+                const moleCount = readValue(molarityMoles);
+                if (moleCount === null) return;
+                setMolarityConcentration((moleCount / volume).toString());
+            }
+        );
     };
 
     const updateMolarityFromConcentration = (val: string) => {
         setMolarityConcentration(val);
-        setError("");
-        setMolarityMoles("");
-
-        const c = readValue(val);
-        if (c === null) return;
-
-        const problem = valueProblem(c, "amount");
-        if (problem) {
-            setError(problem);
-            return;
-        }
-
-        const v = readValue(molarityVolume);
-        if (v === null || v <= 0) return;
-
-        setMolarityMoles((c * v).toString());
+        update(
+            val,
+            "amount",
+            () => setMolarityMoles(""),
+            (concentration) => {
+                const volume = readValue(molarityVolume);
+                if (volume === null || volume <= 0) return;
+                setMolarityMoles((concentration * volume).toString());
+            }
+        );
     };
 
     // Temperature conversions
     const updateFromCelsius = (val: string) => {
         setCelsius(val);
-        setError("");
-        setFahrenheit("");
-        setKelvin("");
-
-        const c = readValue(val);
-        if (c === null) return;
-
-        if (c < -273.15) {
-            setError(ABSOLUTE_ZERO);
-            return;
-        }
-
-        setFahrenheit(((c * 9) / 5 + 32).toString());
-        setKelvin((c + 273.15).toString());
+        updateTemperature(
+            val,
+            "celsius",
+            () => {
+                setFahrenheit("");
+                setKelvin("");
+            },
+            (c, k) => {
+                setFahrenheit(((c * 9) / 5 + 32).toString());
+                setKelvin(k.toString());
+            }
+        );
     };
 
     const updateFromFahrenheit = (val: string) => {
         setFahrenheit(val);
-        setError("");
-        setCelsius("");
-        setKelvin("");
-
-        const f = readValue(val);
-        if (f === null) return;
-
-        const c = ((f - 32) * 5) / 9;
-
-        if (c + 273.15 < 0) {
-            setError(ABSOLUTE_ZERO);
-            return;
-        }
-
-        setCelsius(c.toString());
-        setKelvin((c + 273.15).toString());
+        updateTemperature(
+            val,
+            "fahrenheit",
+            () => {
+                setCelsius("");
+                setKelvin("");
+            },
+            (f, k) => {
+                setCelsius((((f - 32) * 5) / 9).toString());
+                setKelvin(k.toString());
+            }
+        );
     };
 
     const updateFromKelvin = (val: string) => {
         setKelvin(val);
-        setError("");
-        setCelsius("");
-        setFahrenheit("");
-
-        const k = readValue(val);
-        if (k === null) return;
-
-        const problem = valueProblem(k, "kelvin");
-        if (problem) {
-            setError(problem);
-            return;
-        }
-
-        const c = k - 273.15;
-        setCelsius(c.toString());
-        setFahrenheit(((c * 9) / 5 + 32).toString());
+        updateTemperature(
+            val,
+            "kelvin",
+            () => {
+                setCelsius("");
+                setFahrenheit("");
+            },
+            (k) => {
+                const c = k - 273.15;
+                setCelsius(c.toString());
+                setFahrenheit(((c * 9) / 5 + 32).toString());
+            }
+        );
     };
 
     // Pressure conversions
     const updateFromAtm = (val: string) => {
         setAtm(val);
-        setError("");
-        setMmHg("");
-        setKpa("");
-        setTorr("");
-
-        const a = readValue(val);
-        if (a === null) return;
-
-        const problem = valueProblem(a, "pressure");
-        if (problem) {
-            setError(problem);
-            return;
-        }
-
-        setMmHg((a * 760).toString());
-        setKpa((a * 101.325).toString());
-        setTorr((a * 760).toString());
+        update(
+            val,
+            "pressure",
+            () => {
+                setMmHg("");
+                setKpa("");
+                setTorr("");
+            },
+            (a) => {
+                setMmHg((a * 760).toString());
+                setKpa((a * 101.325).toString());
+                setTorr((a * 760).toString());
+            }
+        );
     };
 
     const updateFromMmHg = (val: string) => {
         setMmHg(val);
-        setError("");
-        setAtm("");
-        setKpa("");
-        setTorr("");
-
-        const mm = readValue(val);
-        if (mm === null) return;
-
-        const problem = valueProblem(mm, "pressure");
-        if (problem) {
-            setError(problem);
-            return;
-        }
-
-        setAtm((mm / 760).toString());
-        setKpa(((mm * 101.325) / 760).toString());
-        setTorr(mm.toString());
+        update(
+            val,
+            "pressure",
+            () => {
+                setAtm("");
+                setKpa("");
+                setTorr("");
+            },
+            (mm) => {
+                setAtm((mm / 760).toString());
+                setKpa(((mm * 101.325) / 760).toString());
+                setTorr(mm.toString());
+            }
+        );
     };
 
     const updateFromKpa = (val: string) => {
         setKpa(val);
-        setError("");
-        setAtm("");
-        setMmHg("");
-        setTorr("");
-
-        const k = readValue(val);
-        if (k === null) return;
-
-        const problem = valueProblem(k, "pressure");
-        if (problem) {
-            setError(problem);
-            return;
-        }
-
-        setAtm((k / 101.325).toString());
-        setMmHg(((k * 760) / 101.325).toString());
-        setTorr(((k * 760) / 101.325).toString());
+        update(
+            val,
+            "pressure",
+            () => {
+                setAtm("");
+                setMmHg("");
+                setTorr("");
+            },
+            (k) => {
+                setAtm((k / 101.325).toString());
+                setMmHg(((k * 760) / 101.325).toString());
+                setTorr(((k * 760) / 101.325).toString());
+            }
+        );
     };
 
     const updateFromTorr = (val: string) => {
         setTorr(val);
-        setError("");
-        setAtm("");
-        setMmHg("");
-        setKpa("");
-
-        const t = readValue(val);
-        if (t === null) return;
-
-        const problem = valueProblem(t, "pressure");
-        if (problem) {
-            setError(problem);
-            return;
-        }
-
-        setAtm((t / 760).toString());
-        setMmHg(t.toString());
-        setKpa(((t * 101.325) / 760).toString());
+        update(
+            val,
+            "pressure",
+            () => {
+                setAtm("");
+                setMmHg("");
+                setKpa("");
+            },
+            (t) => {
+                setAtm((t / 760).toString());
+                setMmHg(t.toString());
+                setKpa(((t * 101.325) / 760).toString());
+            }
+        );
     };
 
     return (
