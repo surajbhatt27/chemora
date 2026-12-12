@@ -120,20 +120,29 @@ export default function CompositionCard() {
                 {tab === "composition" && (
                     <div className="space-y-4">
                         <div>
-                            <label className="block text-xs font-medium text-gray-500 mb-1">
+                            <label
+                                htmlFor="composition-formula"
+                                className="block text-xs font-medium text-gray-500 mb-1"
+                            >
                                 Chemical Formula
                             </label>
                             <input
+                                id="composition-formula"
                                 type="text"
                                 value={formula}
                                 onChange={(e) => setFormula(e.target.value)}
                                 placeholder="e.g., H2O, CaCO3, C6H12O6"
+                                autoComplete="off"
+                                spellCheck={false}
                                 className={inputClass}
                             />
                         </div>
 
                         {composition.error && (
-                            <div className="px-3 py-2 rounded-md bg-red-950/50 border border-red-800 text-red-400 text-sm">
+                            <div
+                                role="alert"
+                                className="px-3 py-2 rounded-md bg-red-950/50 border border-red-800 text-red-400 text-sm"
+                            >
                                 {composition.error}
                             </div>
                         )}
@@ -201,6 +210,9 @@ export default function CompositionCard() {
                                             })
                                         }
                                         placeholder="Element"
+                                        aria-label={`Element ${index + 1}`}
+                                        autoComplete="off"
+                                        spellCheck={false}
                                         className={`${inputClass} w-24 font-mono`}
                                     />
                                     <input
@@ -213,6 +225,7 @@ export default function CompositionCard() {
                                             })
                                         }
                                         placeholder="Mass %"
+                                        aria-label={`Mass percent of element ${index + 1}`}
                                         className={inputClass}
                                     />
                                     <button
@@ -247,7 +260,10 @@ export default function CompositionCard() {
                         </button>
 
                         {empirical.error && (
-                            <div className="px-3 py-2 rounded-md bg-red-950/50 border border-red-800 text-red-400 text-sm">
+                            <div
+                                role="alert"
+                                className="px-3 py-2 rounded-md bg-red-950/50 border border-red-800 text-red-400 text-sm"
+                            >
                                 {empirical.error}
                             </div>
                         )}

@@ -405,6 +405,8 @@ export default function UnitConverterCard() {
                                         setLiters("");
                                     }}
                                     placeholder="e.g., H2O, NaCl, CO2"
+                                    autoComplete="off"
+                                    spellCheck={false}
                                     className="flex-1 px-3 py-2 rounded-md border border-gray-700 bg-black text-white placeholder:text-gray-500 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500"
                                 />
                                 {formula && molarMass > 0 && (
@@ -474,7 +476,10 @@ export default function UnitConverterCard() {
                         )}
 
                         {formula && molarMass === 0 && (
-                            <div className="px-3 py-2 rounded-md bg-red-950/50 border border-red-800 text-red-400 text-sm">
+                            <div
+                                role="alert"
+                                className="px-3 py-2 rounded-md bg-red-950/50 border border-red-800 text-red-400 text-sm"
+                            >
                                 {formulaError ?? "Invalid formula or element not found"}
                             </div>
                         )}
