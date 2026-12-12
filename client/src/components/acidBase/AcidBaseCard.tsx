@@ -703,7 +703,10 @@ function TitrationSection({ mode }: { mode: TitrationMode }) {
             </div>
 
             {titration.error && (
-                <div className="px-3 py-2 rounded-md bg-red-950/50 border border-red-800 text-red-400 text-sm">
+                <div
+                    role="alert"
+                    className="px-3 py-2 rounded-md bg-red-950/50 border border-red-800 text-red-400 text-sm"
+                >
                     {titration.error}
                 </div>
             )}
@@ -881,7 +884,10 @@ export default function AcidBaseCard() {
                         </div>
 
                         {conversion.error && (
-                            <div className="px-3 py-2 rounded-md bg-red-950/50 border border-red-800 text-red-400 text-sm">
+                            <div
+                                role="alert"
+                                className="px-3 py-2 rounded-md bg-red-950/50 border border-red-800 text-red-400 text-sm"
+                            >
                                 {conversion.error}
                             </div>
                         )}
@@ -1120,7 +1126,10 @@ export default function AcidBaseCard() {
                         </div>
 
                         {(weighed?.error || solution.error) && (
-                            <div className="px-3 py-2 rounded-md bg-red-950/50 border border-red-800 text-red-400 text-sm">
+                            <div
+                                role="alert"
+                                className="px-3 py-2 rounded-md bg-red-950/50 border border-red-800 text-red-400 text-sm"
+                            >
                                 {weighed?.error || solution.error}
                             </div>
                         )}

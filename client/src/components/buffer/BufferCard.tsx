@@ -155,7 +155,10 @@ export default function BufferCard() {
                 </div>
 
                 {error && (
-                    <div className="mt-4 px-3 py-2 rounded-md bg-red-950/50 border border-red-800 text-red-400 text-sm">
+                    <div
+                        role="alert"
+                        className="mt-4 px-3 py-2 rounded-md bg-red-950/50 border border-red-800 text-red-400 text-sm"
+                    >
                         {error}
                     </div>
                 )}

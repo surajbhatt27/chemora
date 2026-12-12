@@ -38,7 +38,9 @@ export default function StoichiometryCard() {
                     <EquationInput value={equation} onChange={setEquation} />
 
                     {equationError && (
-                        <div className={errorClass}>{equationError}</div>
+                        <div role="alert" className={errorClass}>
+                            {equationError}
+                        </div>
                     )}
 
                     {formatted && (
@@ -61,7 +63,9 @@ export default function StoichiometryCard() {
                     )}
 
                     {amountError && (
-                        <div className={errorClass}>{amountError}</div>
+                        <div role="alert" className={errorClass}>
+                            {amountError}
+                        </div>
                     )}
 
                     <div aria-live="polite">

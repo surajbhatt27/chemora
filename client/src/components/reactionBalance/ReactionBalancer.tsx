@@ -39,11 +39,18 @@ export default function ReactionBalancer() {
                     }}
                     className="flex flex-col sm:flex-row gap-2"
                 >
+                    <label htmlFor="balance-equation" className="sr-only">
+                        Equation to balance
+                    </label>
                     <input
+                        id="balance-equation"
                         type="text"
                         placeholder="e.g., 2H2 + O2 → 2H2O"
                         value={input}
                         onChange={(e) => setInput(e.target.value)}
+                        autoComplete="off"
+                        spellCheck={false}
+                        aria-invalid={error ? true : undefined}
                         className="flex-1 px-3 py-2 rounded-md border border-gray-700 bg-black text-white placeholder:text-gray-500 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500 transition-colors"
                     />
                     <button
@@ -55,7 +62,10 @@ export default function ReactionBalancer() {
                 </form>
 
                 {error && (
-                    <div className="mt-4 px-3 py-2 rounded-md bg-red-950/50 border border-red-800 text-red-400 text-sm">
+                    <div
+                        role="alert"
+                        className="mt-4 px-3 py-2 rounded-md bg-red-950/50 border border-red-800 text-red-400 text-sm"
+                    >
                         {error}
                     </div>
                 )}
@@ -65,7 +75,10 @@ export default function ReactionBalancer() {
                         <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
                             Balanced Equation
                         </p>
-                        <p className="text-gray-200 font-mono text-sm sm:text-base break-all">
+                        <p
+                            aria-live="polite"
+                            className="text-gray-200 font-mono text-sm sm:text-base break-all"
+                        >
                             {result}
                         </p>
                     </div>

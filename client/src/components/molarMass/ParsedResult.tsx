@@ -40,7 +40,10 @@ export default function ParsedResult({
             )}
 
             {finalError && (
-                <div className="px-3 py-2 rounded-md bg-red-950/50 border border-red-800 text-red-400 text-sm">
+                <div
+                    role="alert"
+                    className="px-3 py-2 rounded-md bg-red-950/50 border border-red-800 text-red-400 text-sm"
+                >
                     {finalError}
                 </div>
             )}
