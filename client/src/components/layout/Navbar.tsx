@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
-import { Hexagon, Menu, X, Scale, FlaskConical, Grid3x3, Repeat, PieChart, Atom, Droplet, Beaker } from "lucide-react";
+import { Hexagon, Menu, X, Scale, FlaskConical, Grid3x3, Repeat, PieChart, Atom, Droplet, Beaker, TestTube } from "lucide-react";
 
 
 export default function Navbar() {
@@ -117,6 +117,18 @@ export default function Navbar() {
                         }
                     >
                         Converter
+                    </NavLink>
+
+                    <NavLink
+                        to="/solution"
+                        className={({ isActive }) =>
+                            `${linkStyle} ${isActive
+                                ? "bg-gray-800 text-white"
+                                : "text-gray-400 hover:bg-gray-900 hover:text-white"
+                            }`
+                        }
+                    >
+                        Solution
                     </NavLink>
                 </div>
 
@@ -253,6 +265,20 @@ export default function Navbar() {
                         >
                             <Repeat className="w-5 h-5" />
                             Converter
+                        </NavLink>
+
+                        <NavLink
+                            to="/solution"
+                            className={({ isActive }) =>
+                                `${mobileLinkStyle} ${isActive
+                                    ? "bg-gray-800 text-white"
+                                    : "text-gray-400 hover:bg-gray-900 hover:text-white"
+                                }`
+                            }
+                            onClick={() => setIsMenuOpen(false)}
+                        >
+                            <TestTube className="w-5 h-5" />
+                            Solution
                         </NavLink>
                     </div>
                 </div>
