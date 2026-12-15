@@ -6,7 +6,7 @@ A chemistry toolkit for students. Ten tools solve common problems in one place, 
 
 ## Tools at a glance
 
-Reaction balancer · Stoichiometry · Molar mass · Percent composition · Acid–base and titration · Buffer · Solution Lab · Periodic table · Unit converter
+Reaction balancer · Stoichiometry · Molar mass · Percent composition · Acid–base and titration · Buffer · Solution Lab · Gas laws · Periodic table · Unit converter
 
 ## Quick start
 

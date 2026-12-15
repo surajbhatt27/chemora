@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Hexagon, Scale, FlaskConical, Grid3x3, Repeat, PieChart, Atom, Droplet, Beaker, TestTube } from "lucide-react";
+import { Hexagon, Scale, FlaskConical, Grid3x3, Repeat, PieChart, Atom, Droplet, Beaker, TestTube, Wind } from "lucide-react";
 
 export default function Home() {
     return (
@@ -94,6 +94,20 @@ export default function Home() {
                     <p className="text-gray-500 text-sm">
                         Weigh the solid for a set concentration, and find the
                         stock volume for a dilution.
+                    </p>
+                </Link>
+
+                <Link
+                    to="/gas-laws"
+                    className="block p-6 rounded-lg border border-gray-800 bg-black hover:border-gray-700 hover:bg-gray-900/50 transition-all"
+                >
+                    <Wind className="w-8 h-8 text-gray-400 mb-3" />
+                    <h2 className="text-lg font-semibold text-white mb-1">
+                        Gas Laws
+                    </h2>
+                    <p className="text-gray-500 text-sm">
+                        Ideal gas law with one value left empty, and the
+                        combined gas law before and after a change.
                     </p>
                 </Link>
 

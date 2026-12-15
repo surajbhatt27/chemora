@@ -15,6 +15,7 @@ The maths lives in plain TypeScript functions under `src/utils`, separate from t
 | `/acid-base` | Converts between pH, pOH, [H⁺] and [OH⁻]; solves strong and weak acid and base solutions, and salts (hydrolysis); draws the titration curve with equivalence points, indicator bands and the closest indicator. |
 | `/buffer` | Henderson–Hasselbalch pH for a weak acid buffer, the pKa ± 1 range where it holds, van Slyke capacity in mol/L per pH unit, and the strong acid or base needed to move the pH by one unit. |
 | `/solution` | Mass of solid to weigh for a target concentration and volume, and the stock volume and water for a dilution (C₁V₁ = C₂V₂). |
+| `/gas-laws` | Ideal gas law PV = nRT for whichever of pressure, volume, amount or temperature you leave empty, and the combined gas law P₁V₁/T₁ = P₂V₂/T₂ for a change in the same gas. |
 | `/periodic-table` | All 118 elements, searchable by name or symbol, with the details for the chosen element. |
 | `/unit-converter` | Formula ↔ moles ↔ grams ↔ litres of gas, molarity ↔ moles ↔ volume, plus temperature (C, F, K) and pressure (atm, mmHg, kPa, torr). |
 | `/` | Home page, with a card for each tool. |

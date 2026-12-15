@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
-import { Hexagon, Menu, X, Scale, FlaskConical, Grid3x3, Repeat, PieChart, Atom, Droplet, Beaker, TestTube } from "lucide-react";
+import { Hexagon, Menu, X, Scale, FlaskConical, Grid3x3, Repeat, PieChart, Atom, Droplet, Beaker, TestTube, Wind } from "lucide-react";
 
 
 export default function Navbar() {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
-    const linkStyle = "px-3 py-1.5 rounded-md text-sm font-medium whitespace-nowrap transition-colors";
+    const linkStyle = "px-2 py-1.5 rounded-md text-sm font-medium whitespace-nowrap transition-colors";
     const mobileLinkStyle = "flex items-center gap-3 px-4 py-3 min-h-12 rounded-md text-base font-medium transition-colors";
 
     return (
@@ -129,6 +129,18 @@ export default function Navbar() {
                         }
                     >
                         Solution
+                    </NavLink>
+
+                    <NavLink
+                        to="/gas-laws"
+                        className={({ isActive }) =>
+                            `${linkStyle} ${isActive
+                                ? "bg-gray-800 text-white"
+                                : "text-gray-400 hover:bg-gray-900 hover:text-white"
+                            }`
+                        }
+                    >
+                        Gas Laws
                     </NavLink>
                 </div>
 
@@ -279,6 +291,20 @@ export default function Navbar() {
                         >
                             <TestTube className="w-5 h-5" />
                             Solution
+                        </NavLink>
+
+                        <NavLink
+                            to="/gas-laws"
+                            className={({ isActive }) =>
+                                `${mobileLinkStyle} ${isActive
+                                    ? "bg-gray-800 text-white"
+                                    : "text-gray-400 hover:bg-gray-900 hover:text-white"
+                                }`
+                            }
+                            onClick={() => setIsMenuOpen(false)}
+                        >
+                            <Wind className="w-5 h-5" />
+                            Gas Laws
                         </NavLink>
                     </div>
                 </div>
