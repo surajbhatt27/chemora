@@ -10,6 +10,7 @@ import StoichiometryPage from "./pages/StoichiometryPage";
 import AcidBasePage from "./pages/AcidBasePage";
 import BufferPage from "./pages/BufferPage";
 import SolutionPage from "./pages/SolutionPage";
+import GasLawsPage from "./pages/GasLawsPage";
 import NotFoundPage from "./pages/NotFoundPage";
 
 export default function App() {
@@ -27,6 +28,7 @@ export default function App() {
         <Route path="/acid-base" element={<AcidBasePage />} />
         <Route path="/buffer" element={<BufferPage />} />
         <Route path="/solution" element={<SolutionPage />} />
+        <Route path="/gas-laws" element={<GasLawsPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </div>
