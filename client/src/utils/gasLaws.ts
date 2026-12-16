@@ -48,16 +48,23 @@ function positive(value: number, message: string): number {
     return value;
 }
 
-const IDEAL_KEYS: GasQuantity[] = [
-    "pressure",
-    "volume",
-    "moles",
-    "temperature",
-];
+const IDEAL_KEYS = Object.keys(NAMES) as GasQuantity[];
 
 const COMBINED_KEYS = ["p1", "v1", "t1", "p2", "v2", "t2"];
 
-function missing(keys: string[], known: Record<string, unknown>): string[] {
+const COMBINED_LABELS: Record<string, string> = {
+    p1: "P₁",
+    v1: "V₁",
+    t1: "T₁",
+    p2: "P₂",
+    v2: "V₂",
+    t2: "T₂",
+};
+
+function missing(
+    keys: readonly string[],
+    known: Record<string, unknown>
+): string[] {
     return keys.filter((key) => known[key] === undefined);
 }
 
@@ -125,18 +132,12 @@ export function getCombinedGas(
     const empty = missing(COMBINED_KEYS, merged);
     if (empty.length !== 1) throw new Error(COMBINED_COUNT_ERROR);
 
-    const LABELS: Record<string, string> = {
-        p1: "P₁",
-        v1: "V₁",
-        t1: "T₁",
-        p2: "P₂",
-        v2: "V₂",
-        t2: "T₂",
-    };
-
-    for (const key of Object.keys(merged)) {
+    for (const key of COMBINED_KEYS) {
         if (merged[key] === undefined) continue;
-        positive(merged[key] as number, `Enter ${LABELS[key]} greater than 0.`);
+        positive(
+            merged[key] as number,
+            `Enter ${COMBINED_LABELS[key]} greater than 0.`
+        );
     }
 
     const { p1 = 0, v1 = 0, t1 = 0, p2 = 0, v2 = 0, t2 = 0 } = merged;
