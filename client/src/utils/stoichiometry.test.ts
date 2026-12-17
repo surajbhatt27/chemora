@@ -165,6 +165,15 @@ describe("buildStoichiometry", () => {
     expect(result.excess[0].molesLeft).toBeCloseTo(16, 9);
   });
 
+  it("refuses two product amounts with no reactant amount", () => {
+    expect(() =>
+      solve("CH4 + O2 -> CO2 + H2O", [
+        { index: 2, amount: 44.01, unit: "g" },
+        { index: 3, amount: 18.015, unit: "g" },
+      ])
+    ).toThrow(/Enter a reactant amount, or one product amount/);
+  });
+
   it("scales backward from a product amount", () => {
     const result = solve("H2 + O2 -> H2O", [
       { index: 2, amount: 36.03, unit: "g" },

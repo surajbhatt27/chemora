@@ -178,9 +178,11 @@ function resolveAmounts(
  * Moles and masses for every species from the known amounts, plus the limiting
  * reagent, any excess left over, and percent yield for entered products.
  *
- * Amounts given for reactants scale forward; with none, a product amount scales
- * the reaction backward. A product amount entered alongside reactants is an
- * actual yield, never a second constraint on the reaction.
+ * Amounts given for reactants scale forward; with none, one product amount
+ * scales the reaction backward. Two product amounts alone do not set one
+ * scale, so they are refused rather than one being ignored. A product amount
+ * entered alongside reactants is an actual yield, never a second constraint
+ * on the reaction.
  */
 export function buildStoichiometry(
   balanced: BalancedEquation,
@@ -204,6 +206,12 @@ export function buildStoichiometry(
     (entry) => entry.species.side === "product"
   );
   const forward = reactantAmounts.length > 0;
+
+  if (!forward && productAmounts.length > 1) {
+    throw new Error(
+      "Enter a reactant amount, or one product amount to scale backward."
+    );
+  }
 
   // How far the reaction would run if this amount were the only limit.
   const extentOf = (entry: { species: Species; moles: number }) =>
