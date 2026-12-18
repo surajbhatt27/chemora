@@ -7,7 +7,6 @@ import { useMolarMass } from "../../hooks/useMolarMass";
 export default function MolarMassCard() {
     const {
         formula,
-        isCalculating,
         displayResult,
         displayRows,
         finalError,
@@ -45,10 +44,7 @@ export default function MolarMassCard() {
                     />
 
                     <div className="flex items-center justify-between gap-3 mt-5 pt-4 border-t border-gray-800">
-                        <CalculateButton
-                            isCalculating={isCalculating}
-                            disabled={!canCalculate}
-                        />
+                        <CalculateButton disabled={!canCalculate} />
                         <ResultDisplay displayResult={displayResult} />
                     </div>
                 </form>

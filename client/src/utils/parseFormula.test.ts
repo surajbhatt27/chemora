@@ -21,6 +21,18 @@ describe("parseFormulaStrict", () => {
     expect(() => parseFormulaStrict("Xx2")).toThrow(/Invalid formula/);
   });
 
+  it("rejects empty input, empty groups and unclosed groups", () => {
+    for (const formula of ["", "   ", "()", "H2()", "H2(O", "H2O)"]) {
+      expect(() => parseFormulaStrict(formula)).toThrow(/Enter a chemical formula|Invalid formula/);
+    }
+  });
+
+  it("rejects a zero subscript on an element or a group", () => {
+    for (const formula of ["H0", "H2O0", "C0", "(OH)0"]) {
+      expect(() => parseFormulaStrict(formula)).toThrow(/Invalid formula/);
+    }
+  });
+
   it("points at a state label instead of calling it invalid", () => {
     expect(() => parseFormulaStrict("H2O(l)")).toThrow(
       'State labels aren\'t supported: enter "H2O" instead of "H2O(l)".'
@@ -85,5 +97,13 @@ describe("readFormula", () => {
       rows: [],
       error: 'Invalid formula: "Xx2"',
     });
+  });
+
+  it("reports empty input and an empty group as errors", () => {
+    expect(readFormula("")).toEqual({
+      rows: [],
+      error: "Enter a chemical formula.",
+    });
+    expect(readFormula("()").error).toBe('Invalid formula: "()"');
   });
 });
