@@ -93,6 +93,10 @@ function resolveFormula(formula: string): Resolution {
         return { elements: null, error: stateError };
     }
 
+    if (clean === "") {
+        return { elements: null, error: "Enter a chemical formula." };
+    }
+
     const strict = getInterpretations(clean, { strictCase: true });
 
     if (strict.length && distinctCompositions(strict).size === 1) {

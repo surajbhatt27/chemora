@@ -1,9 +1,8 @@
 type Props = {
     disabled: boolean;
-    isCalculating: boolean;
 };
 
-export default function CalculateButton({ disabled, isCalculating }: Props) {
+export default function CalculateButton({ disabled }: Props) {
     return (
         <button
             type="submit"
@@ -14,7 +13,7 @@ export default function CalculateButton({ disabled, isCalculating }: Props) {
                     : "bg-gray-700 text-white hover:bg-gray-600"
             }`}
         >
-            {isCalculating ? "Calculating..." : "Calculate"}
+            Calculate
         </button>
     );
 }

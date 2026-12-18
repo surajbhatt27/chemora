@@ -9,7 +9,6 @@ const EMPTY = {
 
 export function useMolarMass() {
     const [formula, setFormula] = useState("");
-    const [isCalculating, setIsCalculating] = useState(false);
     const [displayResult, setDisplayResult] = useState("");
 
     // Typed capitalization decides the reading; case-ambiguous input comes back
@@ -27,17 +26,12 @@ export function useMolarMass() {
     };
 
     const calculateMass = () => {
-        if (isCalculating) return;
-
-        setIsCalculating(true);
         setDisplayResult(`${getMolarMass(formula).toFixed(4)} g/mol`);
-        setIsCalculating(false);
     };
 
     return {
         // state
         formula,
-        isCalculating,
         displayResult,
 
         // derived

@@ -45,7 +45,13 @@ function parseFormulaAll(
                 j++;
             }
 
+            // An unclosed group has no valid reading.
+            if (depth !== 0) return;
+
             const inside = str.slice(index + 1, j - 1);
+
+            // An empty group "()" has no valid reading.
+            if (inside === "") return;
 
             // read multiplier
             let k = j;
@@ -56,7 +62,12 @@ function parseFormulaAll(
             }
             const multiplier = numStr ? parseInt(numStr) : 1;
 
+            // A zero subscript "(OH)0" has no valid reading.
+            if (multiplier <= 0) return;
+
             const innerResults = parseFormulaAll(inside, validElements, strictCase);
+
+            if (innerResults.length === 0) return;
 
             for (const inner of innerResults) {
                 const multiplied = inner.map(t => ({
@@ -88,7 +99,10 @@ function parseFormulaAll(
         if (validElements.has(one)) {
             const { value, nextIndex } = readNumber(index + 1);
 
-            dfs(nextIndex, [...path, { el: one, count: value }]);
+            // A zero subscript "H0" has no valid reading.
+            if (value > 0) {
+                dfs(nextIndex, [...path, { el: one, count: value }]);
+            }
         }
 
         // CASE 3: 2-letter element
@@ -100,7 +114,10 @@ function parseFormulaAll(
             if (validElements.has(two)) {
                 const { value, nextIndex } = readNumber(index + 2);
 
-                dfs(nextIndex, [...path, { el: two, count: value }]);
+                // A zero subscript "C0" has no valid reading.
+                if (value > 0) {
+                    dfs(nextIndex, [...path, { el: two, count: value }]);
+                }
             }
         }
     }
@@ -124,6 +141,9 @@ function tokensToRows(tokens: Token[]): Row[] {
 
 function getInterpretations(formula: string, options: ParseOptions = {}) {
     const clean = formula.replace(/\s+/g, "");
+
+    // Empty input has no elements, so it has no reading.
+    if (clean === "") return [];
 
     const tokenSets = parseFormulaAll(clean, validElements, options.strictCase);
 
