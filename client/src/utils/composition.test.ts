@@ -47,6 +47,8 @@ describe("getPercentComposition", () => {
       /Enter a chemical formula/
     );
     expect(() => getPercentComposition("Xx2")).toThrow(/Invalid formula/);
+    expect(() => getPercentComposition("H0")).toThrow(/Invalid formula/);
+    expect(() => getPercentComposition("()")).toThrow(/Invalid formula/);
   });
 
   it("refuses case-ambiguous input instead of inventing elements", () => {
@@ -152,6 +154,15 @@ describe("getEmpiricalFormulaFromPercents", () => {
         { element: "O", percent: 0 },
       ])
     ).toThrow(/at least two elements/);
+  });
+
+  it("refuses a named element with a missing percent", () => {
+    expect(() =>
+      getEmpiricalFormulaFromPercents([
+        { element: "C", percent: Number.NaN },
+        { element: "O", percent: 100 },
+      ])
+    ).toThrow('Enter a mass percent for "C".');
   });
 
   it("rejects unknown and repeated elements", () => {

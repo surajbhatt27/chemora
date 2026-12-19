@@ -6,6 +6,7 @@ import {
     getPercentComposition,
     type ElementShare,
 } from "../../utils/composition";
+import { toSubscript } from "../../utils/chem/toSubscript";
 
 type Tab = "composition" | "empirical";
 
@@ -70,6 +71,21 @@ export default function CompositionCard() {
             return { formula: "", error: "" };
         }
 
+        // A named row with no usable percent must not drop out silently.
+        const missing = rows.find(
+            (row) =>
+                row.element.trim() !== "" &&
+                (row.percent.trim() === "" ||
+                    !Number.isFinite(Number(row.percent)))
+        );
+
+        if (missing) {
+            return {
+                formula: "",
+                error: `Enter a mass percent for "${missing.element.trim()}".`,
+            };
+        }
+
         try {
             return {
                 formula: getEmpiricalFormulaFromPercents(entries),
@@ -101,10 +117,16 @@ export default function CompositionCard() {
                     Mass percent of each element, and the empirical formula behind it.
                 </p>
 
-                <div className="grid grid-cols-2 gap-2 mb-6 border-b border-gray-800 pb-3">
+                <div
+                    role="tablist"
+                    className="grid grid-cols-2 gap-2 mb-6 border-b border-gray-800 pb-3"
+                >
                     {TABS.map(({ id, label }) => (
                         <button
                             key={id}
+                            type="button"
+                            role="tab"
+                            aria-selected={tab === id}
                             onClick={() => setTab(id)}
                             className={`${tabClass} ${
                                 tab === id
@@ -184,7 +206,7 @@ export default function CompositionCard() {
                                     Empirical formula
                                 </span>
                                 <span className="font-mono text-base font-semibold text-white">
-                                    {composition.empirical}
+                                    {toSubscript(composition.empirical)}
                                 </span>
                             </div>
                         )}
@@ -274,7 +296,7 @@ export default function CompositionCard() {
                                     Empirical formula
                                 </span>
                                 <span className="font-mono text-base font-semibold text-white">
-                                    {empirical.formula}
+                                    {toSubscript(empirical.formula)}
                                 </span>
                             </div>
                         )}

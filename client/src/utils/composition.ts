@@ -121,22 +121,28 @@ export function getEmpiricalFormula(formula: string): string {
  * to the smallest whole numbers (so 1 : 1.5 becomes 2 : 3). The percentages
  * must add up to 100 and yield whole-number ratios; anything else is rejected
  * rather than rounded into a plausible-looking formula.
- * Rows with an empty element or a non-positive percent are ignored.
+ * Rows with an empty element or a zero percent are ignored. A named element
+ * with a percent that is not a number is refused, not dropped.
  */
 export function getEmpiricalFormulaFromPercents(
     entries: PercentEntry[]
 ): string {
-    const usable = entries
-        .map((entry) => ({
-            element: entry.element.trim(),
-            percent: entry.percent,
-        }))
-        .filter(
-            (entry) =>
-                entry.element !== "" &&
-                Number.isFinite(entry.percent) &&
-                entry.percent > 0
-        );
+    const trimmed = entries.map((entry) => ({
+        element: entry.element.trim(),
+        percent: entry.percent,
+    }));
+
+    for (const entry of trimmed) {
+        if (entry.element !== "" && !Number.isFinite(entry.percent)) {
+            throw new Error(
+                `Enter a mass percent for "${entry.element}".`
+            );
+        }
+    }
+
+    const usable = trimmed.filter(
+        (entry) => entry.element !== "" && entry.percent > 0
+    );
 
     if (usable.length < 2) {
         throw new Error("Enter a mass percent for at least two elements.");
