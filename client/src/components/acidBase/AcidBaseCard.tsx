@@ -603,8 +603,8 @@ function TitrationReading({ state }: { state: TitrationState }) {
 
     const mono =
         state.direction === "down"
-            ? `At half the acid (${half} mL) the pH is ${state.halfEquivalencePH.toFixed(2)}, ${conjugate}: the buffer region. At equivalence (${firstVolume} mL) all the base has become its conjugate acid, whose ionisation sets the pH at ${firstPH}, so the equivalence point is ${pointNature(first.pH)}.${flat}`
-            : `At half the base (${half} mL) the pH is ${state.halfEquivalencePH.toFixed(2)}, ${pKaNote}: the buffer region. At equivalence (${firstVolume} mL) all the acid has become its conjugate base, whose hydrolysis sets the pH at ${firstPH}, so the equivalence point is ${pointNature(first.pH)}.${flat}`;
+            ? `At half the equivalence volume (${half} mL) the pH is ${state.halfEquivalencePH.toFixed(2)}, ${conjugate}: the buffer region. At equivalence (${firstVolume} mL) all the base has become its conjugate acid, whose ionisation sets the pH at ${firstPH}, so the equivalence point is ${pointNature(first.pH)}.${flat}`
+            : `At half the equivalence volume (${half} mL) the pH is ${state.halfEquivalencePH.toFixed(2)}, ${pKaNote}: the buffer region. At equivalence (${firstVolume} mL) all the acid has become its conjugate base, whose hydrolysis sets the pH at ${firstPH}, so the equivalence point is ${pointNature(first.pH)}.${flat}`;
 
     const reading =
         protons === 1
@@ -616,9 +616,19 @@ function TitrationReading({ state }: { state: TitrationState }) {
     return <p className="text-xs text-gray-500">{reading}</p>;
 }
 
-function TitrationSection({ mode }: { mode: TitrationMode }) {
-    const [volumeText, setVolumeText] = useState("25");
-    const [titrant, setTitrant] = useState("0.1");
+function TitrationSection({
+    mode,
+    volumeText,
+    titrant,
+    onVolumeChange,
+    onTitrantChange,
+}: {
+    mode: TitrationMode;
+    volumeText: string;
+    titrant: string;
+    onVolumeChange: (value: string) => void;
+    onTitrantChange: (value: string) => void;
+}) {
     const titration = titrate(mode, volumeText, titrant);
     const state = titration.state;
     const weakName = mode.kind === "acid" ? "Acid" : "Base";
@@ -667,7 +677,7 @@ function TitrationSection({ mode }: { mode: TitrationMode }) {
                             type="text"
                             inputMode="decimal"
                             value={volumeText}
-                            onChange={(e) => setVolumeText(e.target.value)}
+                            onChange={(e) => onVolumeChange(e.target.value)}
                             placeholder="e.g. 25"
                             aria-label={`Volume of weak ${weakName.toLowerCase()} in millilitres`}
                             className={`${inputClass} pr-10`}
@@ -690,7 +700,7 @@ function TitrationSection({ mode }: { mode: TitrationMode }) {
                             type="text"
                             inputMode="decimal"
                             value={titrant}
-                            onChange={(e) => setTitrant(e.target.value)}
+                            onChange={(e) => onTitrantChange(e.target.value)}
                             placeholder="e.g. 0.1"
                             aria-label={`Strong ${titrantName.toLowerCase()} concentration in mol per litre`}
                             className={`${inputClass} pr-14`}
@@ -746,6 +756,9 @@ export default function AcidBaseCard() {
     >("molar");
     const [massText, setMassText] = useState("");
     const [volumeText, setVolumeText] = useState("");
+    // Kept here so the titration inputs survive a gap in the solution above.
+    const [titrationVolume, setTitrationVolume] = useState("25");
+    const [titrationTitrant, setTitrationTitrant] = useState("0.1");
 
     const isWeak = strength === "weak-acid" || strength === "weak-base";
     const isSalt = strength === "salt";
@@ -762,6 +775,19 @@ export default function AcidBaseCard() {
         selectedId === CUSTOM ? Number(constantText) : preset.constant;
 
     const salt = SALT_PRESETS.find((entry) => entry.id === saltId) ?? SALT_PRESETS[0];
+
+    // A typed custom constant belongs to one kind only: a Ka must not become a
+    // Kb when the solution type changes.
+    const changeStrength = (next: Strength) => {
+        if (next === strength) return;
+
+        setStrength(next);
+
+        if (presetId === CUSTOM) {
+            setPresetId("");
+            setConstantText("");
+        }
+    };
 
     // Mass entry needs a formula, so only presets and salts offer it.
     const formula = isSalt
@@ -818,10 +844,16 @@ export default function AcidBaseCard() {
                     strong or weak acid/base solution, including its salts.
                 </p>
 
-                <div className="grid grid-cols-2 gap-2 mb-6 border-b border-gray-800 pb-3">
+                <div
+                    role="tablist"
+                    className="grid grid-cols-2 gap-2 mb-6 border-b border-gray-800 pb-3"
+                >
                     {TABS.map(({ id, label }) => (
                         <button
                             key={id}
+                            type="button"
+                            role="tab"
+                            aria-selected={tab === id}
                             onClick={() => setTab(id)}
                             className={`${tabClass} ${
                                 tab === id
@@ -911,7 +943,7 @@ export default function AcidBaseCard() {
                                 id="acid-base-strength"
                                 value={strength}
                                 onChange={(e) =>
-                                    setStrength(e.target.value as Strength)
+                                    changeStrength(e.target.value as Strength)
                                 }
                                 className={selectClass}
                             >
@@ -1163,8 +1195,22 @@ export default function AcidBaseCard() {
                             </ResultPanel>
                         )}
                         {solution.result && titrationMode && (
-                            <TitrationSection mode={titrationMode} />
+                            <TitrationSection
+                                mode={titrationMode}
+                                volumeText={titrationVolume}
+                                titrant={titrationTitrant}
+                                onVolumeChange={setTitrationVolume}
+                                onTitrantChange={setTitrationTitrant}
+                            />
                         )}
+                        {solution.result &&
+                            (strength === "strong-acid" ||
+                                strength === "strong-base") && (
+                                <p className="text-xs text-gray-500 px-1">
+                                    A strong acid or strong base has no buffer
+                                    region, so no titration curve is shown.
+                                </p>
+                            )}
                     </div>
                 )}
 
