@@ -2,6 +2,7 @@ import { useState } from "react";
 import { formatQuantity } from "../../utils/formatQuantity";
 import { getMolarMass } from "../../utils/molarMass";
 import { readFormula } from "../../utils/parseFormula";
+import { readNumber } from "../../utils/readNumber";
 import {
     getDilution,
     getPreparation,
@@ -30,15 +31,22 @@ function prepare(
     const { error } = readFormula(formula);
     if (error) return { result: null, molarMass: 0, error };
 
+    const concentration = readNumber(concentrationText);
+    const volume = readNumber(volumeText);
+
+    if (concentration === null || volume === null) {
+        return {
+            result: null,
+            molarMass: 0,
+            error: "Enter the concentration and the volume as numbers.",
+        };
+    }
+
     const molarMass = getMolarMass(formula);
 
     try {
         return {
-            result: getPreparation(
-                Number(concentrationText),
-                Number(volumeText),
-                molarMass
-            ),
+            result: getPreparation(concentration, volume, molarMass),
             molarMass,
             error: "",
         };
@@ -56,13 +64,20 @@ function dilute(
         return { result: null, error: "" };
     }
 
+    const stock = readNumber(stockText);
+    const target = readNumber(targetText);
+    const volume = readNumber(volumeText);
+
+    if (stock === null || target === null || volume === null) {
+        return {
+            result: null,
+            error: "Enter the stock, the target and the volume as numbers.",
+        };
+    }
+
     try {
         return {
-            result: getDilution(
-                Number(stockText),
-                Number(targetText),
-                Number(volumeText)
-            ),
+            result: getDilution(stock, target, volume),
             error: "",
         };
     } catch (error) {
