@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { formatQuantity } from "../../utils/formatQuantity";
+import { readNumber } from "../../utils/readNumber";
 import {
     getCombinedGas,
     getIdealGas,
@@ -33,12 +34,38 @@ const SYMBOLS: Record<GasQuantity, string> = {
     temperature: "T",
 };
 
+const FIELD_NAMES: Record<GasQuantity, string> = {
+    pressure: "pressure",
+    volume: "volume",
+    moles: "amount",
+    temperature: "temperature",
+};
+
+type CombinedKey = "p1" | "v1" | "t1" | "p2" | "v2" | "t2";
+
+const COMBINED_LABELS: Record<CombinedKey, string> = {
+    p1: "P₁",
+    v1: "V₁",
+    t1: "T₁",
+    p2: "P₂",
+    v2: "V₂",
+    t2: "T₂",
+};
+
 function errorMessage(error: unknown) {
     return error instanceof Error ? error.message : "Something went wrong.";
 }
 
-function toNumber(text: string): number | undefined {
-    return text.trim() ? Number(text) : undefined;
+// Blank stays undefined (a field left out), text that is not a number is
+// flagged so the card can say so, and a comma decimal mark reads as a dot.
+function readField(text: string): { value: number | undefined; bad: boolean } {
+    if (!text.trim()) return { value: undefined, bad: false };
+
+    const value = readNumber(text);
+
+    return value === null
+        ? { value: undefined, bad: true }
+        : { value, bad: false };
 }
 
 function Field({
@@ -99,11 +126,20 @@ export default function GasLawsCard() {
     const [before, setBefore] = useState<Readings>(EMPTY_READING);
     const [after, setAfter] = useState<Readings>(EMPTY_READING);
 
+    const idealFields = {
+        pressure: readField(ideal.pressure),
+        volume: readField(ideal.volume),
+        moles: readField(ideal.moles),
+        temperature: readField(ideal.temperature),
+    };
+    const idealBad = (Object.keys(idealFields) as GasQuantity[]).find(
+        (key) => idealFields[key].bad
+    );
     const idealParts = {
-        pressure: toNumber(ideal.pressure),
-        volume: toNumber(ideal.volume),
-        moles: toNumber(ideal.moles),
-        temperature: toNumber(ideal.temperature),
+        pressure: idealFields.pressure.value,
+        volume: idealFields.volume.value,
+        moles: idealFields.moles.value,
+        temperature: idealFields.temperature.value,
     };
     const idealFilled = Object.values(idealParts).filter(
         (value) => value !== undefined
@@ -113,7 +149,9 @@ export default function GasLawsCard() {
     let idealQuantity: GasQuantity | null = null;
     let idealError = "";
 
-    if (idealFilled >= 3) {
+    if (idealBad) {
+        idealError = `Enter the ${FIELD_NAMES[idealBad]} as a number.`;
+    } else if (idealFilled >= 3) {
         try {
             const answer = getIdealGas(idealParts);
             idealValue = answer.value;
@@ -123,13 +161,24 @@ export default function GasLawsCard() {
         }
     }
 
+    const combinedFields: Record<CombinedKey, { value: number | undefined; bad: boolean }> = {
+        p1: readField(before.pressure),
+        v1: readField(before.volume),
+        t1: readField(before.temperature),
+        p2: readField(after.pressure),
+        v2: readField(after.volume),
+        t2: readField(after.temperature),
+    };
+    const combinedBad = (Object.keys(combinedFields) as CombinedKey[]).find(
+        (key) => combinedFields[key].bad
+    );
     const combinedParts = {
-        p1: toNumber(before.pressure),
-        v1: toNumber(before.volume),
-        t1: toNumber(before.temperature),
-        p2: toNumber(after.pressure),
-        v2: toNumber(after.volume),
-        t2: toNumber(after.temperature),
+        p1: combinedFields.p1.value,
+        v1: combinedFields.v1.value,
+        t1: combinedFields.t1.value,
+        p2: combinedFields.p2.value,
+        v2: combinedFields.v2.value,
+        t2: combinedFields.t2.value,
     };
     const combinedFilled = Object.values(combinedParts).filter(
         (value) => value !== undefined
@@ -138,7 +187,9 @@ export default function GasLawsCard() {
     let combinedAnswer: CombinedGasAnswer | null = null;
     let combinedError = "";
 
-    if (combinedFilled >= 5) {
+    if (combinedBad) {
+        combinedError = `Enter ${COMBINED_LABELS[combinedBad]} as a number.`;
+    } else if (combinedFilled >= 5) {
         try {
             combinedAnswer = getCombinedGas(
                 {
@@ -240,7 +291,7 @@ export default function GasLawsCard() {
                 <div className="space-y-4">
                     <div>
                         <p className="text-xs text-gray-500 mb-2">Before</p>
-                        <div className="grid grid-cols-3 gap-3">
+                        <div className="grid sm:grid-cols-3 gap-3">
                             <Field
                                 id="gas-p1"
                                 label="P₁"
@@ -267,7 +318,7 @@ export default function GasLawsCard() {
 
                     <div>
                         <p className="text-xs text-gray-500 mb-2">After</p>
-                        <div className="grid grid-cols-3 gap-3">
+                        <div className="grid sm:grid-cols-3 gap-3">
                             <Field
                                 id="gas-p2"
                                 label="P₂"
