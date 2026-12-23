@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import type { Element } from "../../types/element";
 import { X } from "lucide-react";
 
@@ -7,6 +8,18 @@ interface Props {
 }
 
 export default function ElementModal({ element, onClose }: Props) {
+    const closeButtonRef = useRef<HTMLButtonElement>(null);
+
+    useEffect(() => {
+        if (!element) return;
+        closeButtonRef.current?.focus();
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === "Escape") onClose();
+        };
+        window.addEventListener("keydown", handleKeyDown);
+        return () => window.removeEventListener("keydown", handleKeyDown);
+    }, [element, onClose]);
+
     if (!element) return null;
 
     return (
@@ -15,17 +28,23 @@ export default function ElementModal({ element, onClose }: Props) {
             onClick={onClose}
         >
             <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="element-modal-title"
                 className="bg-black border border-gray-700 rounded-lg max-w-md w-full p-5"
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* Header */}
                 <div className="flex justify-between items-start mb-4">
                     <div>
-                        <div className="text-3xl font-bold text-white">{element.symbol}</div>
+                        <div id="element-modal-title" className="text-3xl font-bold text-white">{element.symbol}</div>
                         <div className="text-gray-400 text-sm">{element.name}</div>
                     </div>
                     <button
+                        ref={closeButtonRef}
+                        type="button"
                         onClick={onClose}
+                        aria-label="Close element details"
                         className="p-1 rounded-md hover:bg-gray-800 transition-colors"
                     >
                         <X className="w-5 h-5 text-gray-400" />
