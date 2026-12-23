@@ -29,6 +29,8 @@ export default function PeriodicTable() {
   filteredElements.forEach((el) => {
     elementMap.set(`${el.period}-${el.group}`, el);
   });
+  const lanthanides = filteredElements.filter((el) => el.category === "lanthanide");
+  const actinides = filteredElements.filter((el) => el.category === "actinide");
 
   const rows = [1, 2, 3, 4, 5, 6, 7];
   const columns = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
@@ -53,6 +55,7 @@ export default function PeriodicTable() {
       <div className="mb-5">
         <input
           type="text"
+          aria-label="Search elements by name or symbol"
           placeholder="Search by name or symbol..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
@@ -101,7 +104,7 @@ export default function PeriodicTable() {
           <div className="mt-4 pt-3 border-t border-gray-800">
             <div className="text-xs text-gray-500 mb-2">Lanthanides & Actinides</div>
             <div className="grid gap-1 mb-2" style={{ gridTemplateColumns: "repeat(15, minmax(55px, 1fr))" }}>
-              {elements.filter((el) => el.category === "lanthanide").map((el) => (
+              {lanthanides.map((el) => (
                 <button
                   key={`lanthanide-${el.atomicNumber}`}
                   onClick={() => setSelectedElement(el)}
@@ -114,7 +117,7 @@ export default function PeriodicTable() {
               ))}
             </div>
             <div className="grid gap-1" style={{ gridTemplateColumns: "repeat(15, minmax(55px, 1fr))" }}>
-              {elements.filter((el) => el.category === "actinide").map((el) => (
+              {actinides.map((el) => (
                 <button
                   key={`actinide-${el.atomicNumber}`}
                   onClick={() => setSelectedElement(el)}
@@ -152,13 +155,13 @@ export default function PeriodicTable() {
             );
           })}
         </div>
-        
-        {filteredElements.length === 0 && (
-          <div className="text-center py-8 text-gray-500">
-            No elements found matching "{searchTerm}"
-          </div>
-        )}
       </div>
+
+      {filteredElements.length === 0 && (
+        <div className="text-center py-8 text-gray-500">
+          No elements found matching "{searchTerm}"
+        </div>
+      )}
 
       {/* Legend */}
       <div className="mt-6 pt-4 border-t border-gray-800">
