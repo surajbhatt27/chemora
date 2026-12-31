@@ -1,18 +1,40 @@
+import { normaliseNumber } from "./readNumber";
+
 /** The kinds of value the unit converter can check. */
 export type ValueKind = "amount" | "pressure" | "volume";
 
 /** The units the temperature fields use. */
 export type TemperatureUnit = "celsius" | "fahrenheit" | "kelvin";
 
+/** The molarity fields: any two give the third. */
+export type MolarityField = "moles" | "volume" | "concentration";
+
+/** The molarity values, or null for a field with no usable number. */
+export interface MolarityInputs {
+    moles: number | null;
+    volume: number | null;
+    concentration: number | null;
+}
+
+/** The field to fill after an edit, and its value (null clears the field). */
+export interface MolarityFill {
+    field: MolarityField;
+    value: number | null;
+}
+
 export const TOO_LARGE_MESSAGE = "That value is too large to use.";
 
 export const ABSOLUTE_ZERO_MESSAGE =
     "Temperature cannot be below absolute zero (0 K, −273.15 °C).";
 
-/** A typed value, or null when the text is not a number. */
+/**
+ * A typed value, or null when the text is not a number. An overflowing
+ * number reads as Infinity so the caller can refuse it with a reason.
+ */
 export function readValue(text: string): number | null {
-    const value = parseFloat(text);
-    return Number.isNaN(value) ? null : value;
+    const normalised = normaliseNumber(text);
+    if (normalised === null) return null;
+    return Number(normalised);
 }
 
 /** Why a value cannot be used, or null when it can. */
@@ -39,5 +61,73 @@ export function temperatureProblem(
     const kelvin = kelvinFrom(value, unit);
     if (!Number.isFinite(kelvin)) return TOO_LARGE_MESSAGE;
     if (kelvin < 0) return ABSOLUTE_ZERO_MESSAGE;
+    return null;
+}
+
+/**
+ * The field to fill when the user edits `edited`, and its value. A field the
+ * user did not type is worked out from the other two. The value is null when
+ * the other fields do not give a result, so the caller clears that field.
+ */
+export function molarityFill(
+    edited: MolarityField,
+    inputs: MolarityInputs
+): MolarityFill | null {
+    const { moles, volume, concentration } = inputs;
+
+    if (edited === "moles") {
+        if (volume !== null) {
+            return {
+                field: "concentration",
+                value: volume > 0 && moles !== null ? moles / volume : null,
+            };
+        }
+        if (concentration !== null) {
+            return {
+                field: "volume",
+                value:
+                    concentration > 0 && moles !== null
+                        ? moles / concentration
+                        : null,
+            };
+        }
+        return null;
+    }
+
+    if (edited === "volume") {
+        if (moles !== null) {
+            return {
+                field: "concentration",
+                value: volume !== null && volume > 0 ? moles / volume : null,
+            };
+        }
+        if (concentration !== null) {
+            return {
+                field: "moles",
+                value: volume !== null ? concentration * volume : null,
+            };
+        }
+        return null;
+    }
+
+    // The user edited the concentration.
+    if (volume !== null) {
+        return {
+            field: "moles",
+            value:
+                volume > 0 && concentration !== null
+                    ? concentration * volume
+                    : null,
+        };
+    }
+    if (moles !== null) {
+        return {
+            field: "volume",
+            value:
+                concentration !== null && concentration > 0
+                    ? moles / concentration
+                    : null,
+        };
+    }
     return null;
 }

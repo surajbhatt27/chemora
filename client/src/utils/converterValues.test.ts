@@ -3,6 +3,7 @@ import {
     ABSOLUTE_ZERO_MESSAGE,
     TOO_LARGE_MESSAGE,
     kelvinFrom,
+    molarityFill,
     readValue,
     temperatureProblem,
     valueProblem,
@@ -15,11 +16,20 @@ describe("readValue", () => {
         expect(readValue("0.4004")).toBeCloseTo(0.4004, 10);
     });
 
+    it("accepts a comma as the decimal mark when there is no dot", () => {
+        expect(readValue("1,5")).toBe(1.5);
+        expect(readValue("0,25")).toBeCloseTo(0.25, 10);
+    });
+
     it("returns null for text that is not a number", () => {
         expect(readValue("")).toBeNull();
         expect(readValue("   ")).toBeNull();
         expect(readValue("abc")).toBeNull();
         expect(readValue(".")).toBeNull();
+        expect(readValue("12abc")).toBeNull();
+        expect(readValue("1,2,3")).toBeNull();
+        expect(readValue("1,5.2")).toBeNull();
+        expect(readValue("1.000,5")).toBeNull();
     });
 
     it("keeps an overflowing number so the caller can refuse it", () => {
@@ -101,5 +111,69 @@ describe("temperatureProblem", () => {
                 TOO_LARGE_MESSAGE
             );
         }
+    });
+});
+
+describe("molarityFill", () => {
+    it("fills concentration from moles and volume", () => {
+        expect(
+            molarityFill("moles", { moles: 2, volume: 0.5, concentration: null })
+        ).toEqual({ field: "concentration", value: 4 });
+    });
+
+    it("fills volume from moles and concentration when volume is empty", () => {
+        expect(
+            molarityFill("moles", { moles: 2, volume: null, concentration: 4 })
+        ).toEqual({ field: "volume", value: 0.5 });
+    });
+
+    it("fills concentration when volume is edited and moles are known", () => {
+        expect(
+            molarityFill("volume", { moles: 2, volume: 0.5, concentration: null })
+        ).toEqual({ field: "concentration", value: 4 });
+    });
+
+    it("fills moles from concentration and volume when concentration is edited", () => {
+        expect(
+            molarityFill("concentration", {
+                moles: 2,
+                volume: 0.5,
+                concentration: 8,
+            })
+        ).toEqual({ field: "moles", value: 4 });
+    });
+
+    it("fills moles when volume is edited and only concentration is known", () => {
+        expect(
+            molarityFill("volume", { moles: null, volume: 0.5, concentration: 4 })
+        ).toEqual({ field: "moles", value: 2 });
+    });
+
+    it("fills volume when concentration is edited and only moles are known", () => {
+        expect(
+            molarityFill("concentration", {
+                moles: 2,
+                volume: null,
+                concentration: 4,
+            })
+        ).toEqual({ field: "volume", value: 0.5 });
+    });
+
+    it("returns no target when the other two fields are not known", () => {
+        expect(
+            molarityFill("moles", { moles: 2, volume: null, concentration: null })
+        ).toBeNull();
+    });
+
+    it("clears the target field when the edited value is empty", () => {
+        expect(
+            molarityFill("moles", { moles: null, volume: 0.5, concentration: null })
+        ).toEqual({ field: "concentration", value: null });
+    });
+
+    it("does not divide by a concentration of zero", () => {
+        expect(
+            molarityFill("moles", { moles: 2, volume: null, concentration: 0 })
+        ).toEqual({ field: "volume", value: null });
     });
 });
