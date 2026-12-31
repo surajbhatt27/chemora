@@ -1,11 +1,14 @@
 import { useState } from "react";
+import { formatQuantity } from "../../utils/formatQuantity";
 import { getMolarMass } from "../../utils/molarMass";
 import { readFormula } from "../../utils/parseFormula";
 import {
     kelvinFrom,
+    molarityFill,
     readValue,
     temperatureProblem,
     valueProblem,
+    type MolarityField,
     type TemperatureUnit,
     type ValueKind,
 } from "../../utils/converterValues";
@@ -36,7 +39,6 @@ export default function UnitConverterCard() {
     const [atm, setAtm] = useState("");
     const [mmHg, setMmHg] = useState("");
     const [kPa, setKpa] = useState("");
-    const [torr, setTorr] = useState("");
 
     // Molarity converter state
     const [molarityMoles, setMolarityMoles] = useState("");
@@ -118,8 +120,8 @@ export default function UnitConverterCard() {
             },
             (moleCount) => {
                 if (!molarMass) return;
-                setGrams((moleCount * molarMass).toString());
-                setLiters((moleCount * MOLAR_VOLUME).toString());
+                setGrams(formatQuantity(moleCount * molarMass));
+                setLiters(formatQuantity(moleCount * MOLAR_VOLUME));
             }
         );
     };
@@ -136,8 +138,8 @@ export default function UnitConverterCard() {
             (gramCount) => {
                 if (!molarMass) return;
                 const moleCount = gramCount / molarMass;
-                setMoles(moleCount.toString());
-                setLiters((moleCount * MOLAR_VOLUME).toString());
+                setMoles(formatQuantity(moleCount));
+                setLiters(formatQuantity(moleCount * MOLAR_VOLUME));
             }
         );
     };
@@ -153,24 +155,45 @@ export default function UnitConverterCard() {
             },
             (litreCount) => {
                 const moleCount = litreCount / MOLAR_VOLUME;
-                setMoles(moleCount.toString());
-                if (molarMass) setGrams((moleCount * molarMass).toString());
+                setMoles(formatQuantity(moleCount));
+                if (molarMass) setGrams(formatQuantity(moleCount * molarMass));
             }
         );
     };
 
-    // Molarity conversions
+    // Molarity conversions: any two fields give the third.
+    const molaritySetters: Record<MolarityField, (value: string) => void> = {
+        moles: setMolarityMoles,
+        volume: setMolarityVolume,
+        concentration: setMolarityConcentration,
+    };
+
+    const fillMolarity = (
+        edited: MolarityField,
+        editedValue: number | null
+    ) => {
+        const fill = molarityFill(edited, {
+            moles: edited === "moles" ? editedValue : readValue(molarityMoles),
+            volume:
+                edited === "volume" ? editedValue : readValue(molarityVolume),
+            concentration:
+                edited === "concentration"
+                    ? editedValue
+                    : readValue(molarityConcentration),
+        });
+        if (!fill) return;
+        molaritySetters[fill.field](
+            fill.value === null ? "" : formatQuantity(fill.value)
+        );
+    };
+
     const updateMolarityFromMoles = (val: string) => {
         setMolarityMoles(val);
         update(
             val,
             "amount",
-            () => setMolarityConcentration(""),
-            (moleCount) => {
-                const volume = readValue(molarityVolume);
-                if (volume === null || volume <= 0) return;
-                setMolarityConcentration((moleCount / volume).toString());
-            }
+            () => fillMolarity("moles", null),
+            (moleCount) => fillMolarity("moles", moleCount)
         );
     };
 
@@ -179,12 +202,8 @@ export default function UnitConverterCard() {
         update(
             val,
             "volume",
-            () => setMolarityConcentration(""),
-            (volume) => {
-                const moleCount = readValue(molarityMoles);
-                if (moleCount === null) return;
-                setMolarityConcentration((moleCount / volume).toString());
-            }
+            () => fillMolarity("volume", null),
+            (volume) => fillMolarity("volume", volume)
         );
     };
 
@@ -193,12 +212,8 @@ export default function UnitConverterCard() {
         update(
             val,
             "amount",
-            () => setMolarityMoles(""),
-            (concentration) => {
-                const volume = readValue(molarityVolume);
-                if (volume === null || volume <= 0) return;
-                setMolarityMoles((concentration * volume).toString());
-            }
+            () => fillMolarity("concentration", null),
+            (concentration) => fillMolarity("concentration", concentration)
         );
     };
 
@@ -213,8 +228,8 @@ export default function UnitConverterCard() {
                 setKelvin("");
             },
             (c, k) => {
-                setFahrenheit(((c * 9) / 5 + 32).toString());
-                setKelvin(k.toString());
+                setFahrenheit(formatQuantity((c * 9) / 5 + 32));
+                setKelvin(formatQuantity(k));
             }
         );
     };
@@ -229,8 +244,8 @@ export default function UnitConverterCard() {
                 setKelvin("");
             },
             (f, k) => {
-                setCelsius((((f - 32) * 5) / 9).toString());
-                setKelvin(k.toString());
+                setCelsius(formatQuantity(((f - 32) * 5) / 9));
+                setKelvin(formatQuantity(k));
             }
         );
     };
@@ -246,8 +261,8 @@ export default function UnitConverterCard() {
             },
             (k) => {
                 const c = k - 273.15;
-                setCelsius(c.toString());
-                setFahrenheit(((c * 9) / 5 + 32).toString());
+                setCelsius(formatQuantity(c));
+                setFahrenheit(formatQuantity((c * 9) / 5 + 32));
             }
         );
     };
@@ -261,12 +276,10 @@ export default function UnitConverterCard() {
             () => {
                 setMmHg("");
                 setKpa("");
-                setTorr("");
             },
             (a) => {
-                setMmHg((a * 760).toString());
-                setKpa((a * 101.325).toString());
-                setTorr((a * 760).toString());
+                setMmHg(formatQuantity(a * 760));
+                setKpa(formatQuantity(a * 101.325));
             }
         );
     };
@@ -279,12 +292,10 @@ export default function UnitConverterCard() {
             () => {
                 setAtm("");
                 setKpa("");
-                setTorr("");
             },
             (mm) => {
-                setAtm((mm / 760).toString());
-                setKpa(((mm * 101.325) / 760).toString());
-                setTorr(mm.toString());
+                setAtm(formatQuantity(mm / 760));
+                setKpa(formatQuantity((mm * 101.325) / 760));
             }
         );
     };
@@ -297,30 +308,10 @@ export default function UnitConverterCard() {
             () => {
                 setAtm("");
                 setMmHg("");
-                setTorr("");
             },
             (k) => {
-                setAtm((k / 101.325).toString());
-                setMmHg(((k * 760) / 101.325).toString());
-                setTorr(((k * 760) / 101.325).toString());
-            }
-        );
-    };
-
-    const updateFromTorr = (val: string) => {
-        setTorr(val);
-        update(
-            val,
-            "pressure",
-            () => {
-                setAtm("");
-                setMmHg("");
-                setKpa("");
-            },
-            (t) => {
-                setAtm((t / 760).toString());
-                setMmHg(t.toString());
-                setKpa(((t * 101.325) / 760).toString());
+                setAtm(formatQuantity(k / 101.325));
+                setMmHg(formatQuantity((k * 760) / 101.325));
             }
         );
     };
@@ -334,8 +325,14 @@ export default function UnitConverterCard() {
                 </p>
 
                 {/* Converter Type Tabs */}
-                <div className="flex flex-wrap gap-2 mb-6 border-b border-gray-800 pb-3">
+                <div
+                    role="tablist"
+                    className="flex flex-wrap gap-2 mb-6 border-b border-gray-800 pb-3"
+                >
                     <button
+                        type="button"
+                        role="tab"
+                        aria-selected={converterType === "mole"}
                         onClick={() => switchTo("mole")}
                         className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${converterType === "mole"
                                 ? "bg-gray-700 text-white"
@@ -345,6 +342,9 @@ export default function UnitConverterCard() {
                         Mole Converter
                     </button>
                     <button
+                        type="button"
+                        role="tab"
+                        aria-selected={converterType === "molarity"}
                         onClick={() => switchTo("molarity")}
                         className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${converterType === "molarity"
                                 ? "bg-gray-700 text-white"
@@ -354,6 +354,9 @@ export default function UnitConverterCard() {
                         Molarity
                     </button>
                     <button
+                        type="button"
+                        role="tab"
+                        aria-selected={converterType === "temperature"}
                         onClick={() => switchTo("temperature")}
                         className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${converterType === "temperature"
                                 ? "bg-gray-700 text-white"
@@ -363,6 +366,9 @@ export default function UnitConverterCard() {
                         Temperature
                     </button>
                     <button
+                        type="button"
+                        role="tab"
+                        aria-selected={converterType === "pressure"}
                         onClick={() => switchTo("pressure")}
                         className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${converterType === "pressure"
                                 ? "bg-gray-700 text-white"
@@ -652,23 +658,6 @@ export default function UnitConverterCard() {
                                 value={kPa}
                                 onChange={(e) => updateFromKpa(e.target.value)}
                                 placeholder="Enter kPa"
-                                className={INPUT_CLASS}
-                            />
-                        </div>
-
-                        <div>
-                            <label
-                                htmlFor="converter-torr"
-                                className="block text-xs font-medium text-gray-500 mb-1"
-                            >
-                                torr
-                            </label>
-                            <input
-                                id="converter-torr"
-                                type="text"
-                                value={torr}
-                                onChange={(e) => updateFromTorr(e.target.value)}
-                                placeholder="Enter torr"
                                 className={INPUT_CLASS}
                             />
                         </div>
