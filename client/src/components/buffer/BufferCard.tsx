@@ -3,6 +3,7 @@ import { toSubscript } from "../../utils/chem/toSubscript";
 import { formatQuantity } from "../../utils/formatQuantity";
 import { WEAK_PRESETS } from "../../utils/acidBase";
 import { getBufferState, type BufferState } from "../../utils/buffer";
+import { readNumber } from "../../utils/readNumber";
 
 const inputClass =
     "w-full min-w-0 px-3 py-2 rounded-md border border-gray-700 bg-black text-white placeholder:text-gray-500 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500 transition-colors";
@@ -22,9 +23,19 @@ function compute(
 ): { state: BufferState | null; error: string } {
     if (!rawAcid.trim() || !rawBase.trim()) return { state: null, error: "" };
 
+    const acid = readNumber(rawAcid);
+    const base = readNumber(rawBase);
+
+    if (acid === null || base === null) {
+        return {
+            state: null,
+            error: "Enter the concentrations as numbers.",
+        };
+    }
+
     try {
         return {
-            state: getBufferState(ka, Number(rawAcid), Number(rawBase)),
+            state: getBufferState(ka, acid, base),
             error: "",
         };
     } catch (error) {
@@ -55,9 +66,23 @@ export default function BufferCard() {
 
     const preset = ACIDS.find((entry) => entry.id === presetId) ?? ACIDS[0];
     const isCustom = presetId === CUSTOM;
-    const constant = isCustom ? Number(constantText) : preset.constant;
+    // Blank or unreadable custom text reads as NaN, which getBufferState refuses.
+    const constant = isCustom
+        ? (readNumber(constantText) ?? Number.NaN)
+        : preset.constant;
 
-    const { state, error } = compute(constant, acidText, baseText);
+    // A typed custom Ka is cleared when the user leaves the custom entry.
+    const changePreset = (next: string) => {
+        setPresetId(next);
+
+        if (next !== CUSTOM) setConstantText("");
+    };
+
+    // An empty custom Ka is not an error; wait for the user to type one.
+    const customBlank = isCustom && constantText.trim() === "";
+    const { state, error } = customBlank
+        ? { state: null, error: "" }
+        : compute(constant, acidText, baseText);
 
     return (
         <div className="max-w-2xl mx-auto px-4 py-8">
@@ -79,7 +104,7 @@ export default function BufferCard() {
                         <select
                             id="buffer-species"
                             value={presetId}
-                            onChange={(e) => setPresetId(e.target.value)}
+                            onChange={(e) => changePreset(e.target.value)}
                             className={selectClass}
                         >
                             {ACIDS.map((entry) => (

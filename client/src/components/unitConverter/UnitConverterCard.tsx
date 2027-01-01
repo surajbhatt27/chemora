@@ -3,6 +3,7 @@ import { formatQuantity } from "../../utils/formatQuantity";
 import { getMolarMass } from "../../utils/molarMass";
 import { readFormula } from "../../utils/parseFormula";
 import {
+    isPartialNumber,
     kelvinFrom,
     molarityFill,
     readValue,
@@ -75,7 +76,12 @@ export default function UnitConverterCard() {
         clear();
 
         const value = readValue(raw);
-        if (value === null) return;
+
+        if (value === null) {
+            // Partial text like "-" or "1e" stays quiet until it is finished.
+            if (!isPartialNumber(raw)) setError("Enter a number.");
+            return;
+        }
 
         const problem = problemOf(value);
         if (problem) {
@@ -332,7 +338,9 @@ export default function UnitConverterCard() {
                     <button
                         type="button"
                         role="tab"
+                        id="converter-tab-mole"
                         aria-selected={converterType === "mole"}
+                        aria-controls="converter-panel-mole"
                         onClick={() => switchTo("mole")}
                         className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${converterType === "mole"
                                 ? "bg-gray-700 text-white"
@@ -344,7 +352,9 @@ export default function UnitConverterCard() {
                     <button
                         type="button"
                         role="tab"
+                        id="converter-tab-molarity"
                         aria-selected={converterType === "molarity"}
+                        aria-controls="converter-panel-molarity"
                         onClick={() => switchTo("molarity")}
                         className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${converterType === "molarity"
                                 ? "bg-gray-700 text-white"
@@ -356,7 +366,9 @@ export default function UnitConverterCard() {
                     <button
                         type="button"
                         role="tab"
+                        id="converter-tab-temperature"
                         aria-selected={converterType === "temperature"}
+                        aria-controls="converter-panel-temperature"
                         onClick={() => switchTo("temperature")}
                         className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${converterType === "temperature"
                                 ? "bg-gray-700 text-white"
@@ -368,7 +380,9 @@ export default function UnitConverterCard() {
                     <button
                         type="button"
                         role="tab"
+                        id="converter-tab-pressure"
                         aria-selected={converterType === "pressure"}
+                        aria-controls="converter-panel-pressure"
                         onClick={() => switchTo("pressure")}
                         className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${converterType === "pressure"
                                 ? "bg-gray-700 text-white"
@@ -390,7 +404,12 @@ export default function UnitConverterCard() {
 
                 {/* Mole Converter */}
                 {converterType === "mole" && (
-                    <div className="space-y-4">
+                    <div
+                        role="tabpanel"
+                        id="converter-panel-mole"
+                        aria-labelledby="converter-tab-mole"
+                        className="space-y-4"
+                    >
                         <div>
                             <label
                                 htmlFor="converter-formula"
@@ -494,7 +513,12 @@ export default function UnitConverterCard() {
 
                 {/* Molarity Converter */}
                 {converterType === "molarity" && (
-                    <div className="space-y-4">
+                    <div
+                        role="tabpanel"
+                        id="converter-panel-molarity"
+                        aria-labelledby="converter-tab-molarity"
+                        className="space-y-4"
+                    >
                         <div className="mb-3 p-3 rounded-md bg-gray-900/50 border border-gray-800">
                             <p className="text-sm text-gray-300 text-center">M = moles / liters</p>
                         </div>
@@ -554,7 +578,12 @@ export default function UnitConverterCard() {
 
                 {/* Temperature Converter */}
                 {converterType === "temperature" && (
-                    <div className="space-y-4">
+                    <div
+                        role="tabpanel"
+                        id="converter-panel-temperature"
+                        aria-labelledby="converter-tab-temperature"
+                        className="space-y-4"
+                    >
                         <div>
                             <label
                                 htmlFor="converter-celsius"
@@ -610,7 +639,12 @@ export default function UnitConverterCard() {
 
                 {/* Pressure Converter */}
                 {converterType === "pressure" && (
-                    <div className="space-y-4">
+                    <div
+                        role="tabpanel"
+                        id="converter-panel-pressure"
+                        aria-labelledby="converter-tab-pressure"
+                        className="space-y-4"
+                    >
                         <div>
                             <label
                                 htmlFor="converter-atm"

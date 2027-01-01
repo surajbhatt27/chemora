@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
     ABSOLUTE_ZERO_MESSAGE,
     TOO_LARGE_MESSAGE,
+    isPartialNumber,
     kelvinFrom,
     molarityFill,
     readValue,
@@ -34,6 +35,20 @@ describe("readValue", () => {
 
     it("keeps an overflowing number so the caller can refuse it", () => {
         expect(readValue("1e400")).toBe(Number.POSITIVE_INFINITY);
+    });
+});
+
+describe("isPartialNumber", () => {
+    it("accepts blank text and text that can still become a number", () => {
+        for (const text of ["", "  ", "-", "+", ".", ",", "1,", "1e", "1E+", "1e-", " -12,5e"]) {
+            expect(isPartialNumber(text)).toBe(true);
+        }
+    });
+
+    it("refuses text that cannot become a number", () => {
+        for (const text of ["abc", "12abc", "1,2,3", "1,5.2", "e", "e5", "--", "1e5e"]) {
+            expect(isPartialNumber(text)).toBe(false);
+        }
     });
 });
 

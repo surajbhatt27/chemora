@@ -3,6 +3,7 @@ import { toSubscript } from "../../utils/chem/toSubscript";
 import { formatQuantity } from "../../utils/formatQuantity";
 import { molarityFromMass } from "../../utils/massConcentration";
 import { getMolarMass } from "../../utils/molarMass";
+import { readNumber } from "../../utils/readNumber";
 import {
     WEAK_PRESETS,
     fromHydrogen,
@@ -112,9 +113,9 @@ function convert(
 ): { state: AcidBaseState | null; error: string } {
     if (!input.trim()) return { state: null, error: "" };
 
-    const numeric = Number(input);
+    const numeric = readNumber(input);
 
-    if (!Number.isFinite(numeric)) {
+    if (numeric === null) {
         return { state: null, error: "Enter a number to convert." };
     }
 
@@ -132,10 +133,6 @@ function solve(
     concentration: number | null
 ): { result: AcidBaseState | WeakResult | null; error: string } {
     if (concentration === null) return { result: null, error: "" };
-
-    if (!Number.isFinite(concentration)) {
-        return { result: null, error: "Enter a number for the concentration." };
-    }
 
     try {
         const result =
@@ -162,10 +159,10 @@ function massToMolarity(
         return { molarity: null, error: "" };
     }
 
-    const mass = Number(massText);
-    const volume = Number(volumeText);
+    const mass = readNumber(massText);
+    const volume = readNumber(volumeText);
 
-    if (!Number.isFinite(mass) || !Number.isFinite(volume)) {
+    if (mass === null || volume === null) {
         return {
             molarity: null,
             error: "Enter a mass and a volume as numbers.",
@@ -307,10 +304,17 @@ function titrate(
         return { state: null, error: "" };
     }
 
-    try {
-        const volume = Number(volumeText);
-        const titrant = Number(titrantText);
+    const volume = readNumber(volumeText);
+    const titrant = readNumber(titrantText);
 
+    if (volume === null || titrant === null) {
+        return {
+            state: null,
+            error: "Enter the volume and the titrant as numbers.",
+        };
+    }
+
+    try {
         return {
             state:
                 mode.kind === "acid"
@@ -771,8 +775,11 @@ export default function AcidBaseCard() {
     // An id from the other kind is not in this list; show this list's first entry.
     const preset = presets.find((entry) => entry.id === presetId) ?? presets[0];
     const selectedId = presetId === CUSTOM ? CUSTOM : preset.id;
+    // Blank or unreadable custom text reads as NaN, which the solver refuses.
     const constant =
-        selectedId === CUSTOM ? Number(constantText) : preset.constant;
+        selectedId === CUSTOM
+            ? (readNumber(constantText) ?? Number.NaN)
+            : preset.constant;
 
     const salt = SALT_PRESETS.find((entry) => entry.id === saltId) ?? SALT_PRESETS[0];
 
@@ -801,18 +808,26 @@ export default function AcidBaseCard() {
         ? massToMolarity(massText, volumeText, molarMass)
         : null;
     const weighedMolarity = weighed?.molarity ?? null;
-    const concentrationValue = useMass
-        ? weighedMolarity
-        : concentration.trim()
-          ? Number(concentration)
-          : null;
+    // Blank text reads as null too, so it stays quiet.
+    const typedConcentration = readNumber(concentration);
+    // Typed text that is not a number gets its own message.
+    const concentrationBad =
+        !useMass && concentration.trim() !== "" && typedConcentration === null;
+    const concentrationValue = useMass ? weighedMolarity : typedConcentration;
 
+    // An empty custom constant is not an error; wait for the user to type one.
+    const customBlank = selectedId === CUSTOM && constantText.trim() === "";
     const conversion = convert(given, value);
-    const solution = solve(strength, salt, constant, concentrationValue);
+    const solution = customBlank
+        ? { result: null, error: "" }
+        : solve(strength, salt, constant, concentrationValue);
+    const solutionError = concentrationBad
+        ? "Enter a number for the concentration."
+        : solution.error;
 
     // Only a weak acid or base has a curve worth drawing.
     const titrationMode: TitrationMode | null =
-        concentrationValue === null
+        concentrationValue === null || customBlank
             ? null
             : strength === "weak-acid"
               ? {
@@ -853,7 +868,9 @@ export default function AcidBaseCard() {
                             key={id}
                             type="button"
                             role="tab"
+                            id={`acid-base-tab-${id}`}
                             aria-selected={tab === id}
+                            aria-controls={`acid-base-panel-${id}`}
                             onClick={() => setTab(id)}
                             className={`${tabClass} ${
                                 tab === id
@@ -867,7 +884,12 @@ export default function AcidBaseCard() {
                 </div>
 
                 {tab === "convert" && (
-                    <div className="space-y-4">
+                    <div
+                        role="tabpanel"
+                        id="acid-base-panel-convert"
+                        aria-labelledby="acid-base-tab-convert"
+                        className="space-y-4"
+                    >
                         <div>
                             <label
                                 htmlFor="acid-base-given"
@@ -931,7 +953,12 @@ export default function AcidBaseCard() {
                 )}
 
                 {tab === "solution" && (
-                    <div className="space-y-4">
+                    <div
+                        role="tabpanel"
+                        id="acid-base-panel-solution"
+                        aria-labelledby="acid-base-tab-solution"
+                        className="space-y-4"
+                    >
                         <div>
                             <label
                                 htmlFor="acid-base-strength"
@@ -1157,12 +1184,12 @@ export default function AcidBaseCard() {
                             )}
                         </div>
 
-                        {(weighed?.error || solution.error) && (
+                        {(weighed?.error || solutionError) && (
                             <div
                                 role="alert"
                                 className="px-3 py-2 rounded-md bg-red-950/50 border border-red-800 text-red-400 text-sm"
                             >
-                                {weighed?.error || solution.error}
+                                {weighed?.error || solutionError}
                             </div>
                         )}
 
