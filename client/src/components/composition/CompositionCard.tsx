@@ -7,6 +7,7 @@ import {
     type ElementShare,
 } from "../../utils/composition";
 import { toSubscript } from "../../utils/chem/toSubscript";
+import { readNumber } from "../../utils/readNumber";
 
 type Tab = "composition" | "empirical";
 
@@ -60,24 +61,14 @@ export default function CompositionCard() {
     }, [formula]);
 
     const empirical = useMemo(() => {
-        const entries = rows
-            .filter((row) => row.element.trim() !== "")
-            .map((row) => ({
-                element: row.element,
-                percent: Number(row.percent),
-            }));
+        const named = rows.filter((row) => row.element.trim() !== "");
 
-        if (entries.length === 0) {
+        if (named.length === 0) {
             return { formula: "", error: "" };
         }
 
         // A named row with no usable percent must not drop out silently.
-        const missing = rows.find(
-            (row) =>
-                row.element.trim() !== "" &&
-                (row.percent.trim() === "" ||
-                    !Number.isFinite(Number(row.percent)))
-        );
+        const missing = named.find((row) => readNumber(row.percent) === null);
 
         if (missing) {
             return {
@@ -85,6 +76,12 @@ export default function CompositionCard() {
                 error: `Enter a mass percent for "${missing.element.trim()}".`,
             };
         }
+
+        const entries = named.map((row) => ({
+            element: row.element,
+            // The check above guarantees a number; 0 is ignored downstream.
+            percent: readNumber(row.percent) ?? 0,
+        }));
 
         try {
             return {
@@ -126,7 +123,9 @@ export default function CompositionCard() {
                             key={id}
                             type="button"
                             role="tab"
+                            id={`composition-tab-${id}`}
                             aria-selected={tab === id}
+                            aria-controls={`composition-panel-${id}`}
                             onClick={() => setTab(id)}
                             className={`${tabClass} ${
                                 tab === id
@@ -140,7 +139,12 @@ export default function CompositionCard() {
                 </div>
 
                 {tab === "composition" && (
-                    <div className="space-y-4">
+                    <div
+                        role="tabpanel"
+                        id="composition-panel-composition"
+                        aria-labelledby="composition-tab-composition"
+                        className="space-y-4"
+                    >
                         <div>
                             <label
                                 htmlFor="composition-formula"
@@ -214,7 +218,12 @@ export default function CompositionCard() {
                 )}
 
                 {tab === "empirical" && (
-                    <div className="space-y-4">
+                    <div
+                        role="tabpanel"
+                        id="composition-panel-empirical"
+                        aria-labelledby="composition-tab-empirical"
+                        className="space-y-4"
+                    >
                         <p className="text-gray-400 text-sm">
                             Enter the mass percent of each element. They must add up to
                             100; mole ratios are reduced to whole numbers.
@@ -251,6 +260,7 @@ export default function CompositionCard() {
                                         className={inputClass}
                                     />
                                     <button
+                                        type="button"
                                         onClick={() =>
                                             setRows((current) =>
                                                 current.filter(
@@ -269,6 +279,7 @@ export default function CompositionCard() {
                         </div>
 
                         <button
+                            type="button"
                             onClick={() =>
                                 setRows((current) => [
                                     ...current,

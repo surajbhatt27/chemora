@@ -4,6 +4,7 @@ import {
     type BalancedEquation,
 } from "../utils/balanceEquation";
 import { formatEquation } from "../utils/formatEquation";
+import { normaliseNumber, readNumber } from "../utils/readNumber";
 import {
     buildStoichiometry,
     type KnownAmount,
@@ -30,10 +31,11 @@ export type AmountDraft = {
 const DEFAULT_DRAFT: AmountDraft = { value: "", unit: "g", aux: {} };
 
 // Blank means "not given", which NaN carries into the core; Number("") is 0.
+// An overflowing number stays Infinity, so the core can refuse it as too large.
 function toNumber(text: string | undefined): number {
-    const trimmed = text?.trim() ?? "";
+    const normalised = normaliseNumber(text ?? "");
 
-    return trimmed === "" ? Number.NaN : Number(trimmed);
+    return normalised === null ? Number.NaN : Number(normalised);
 }
 
 type Parsed = {
@@ -60,9 +62,11 @@ function errorMessage(error: unknown) {
 const draftKey = (signature: string, index: number) => `${signature}:${index}`;
 
 /** The core's view of one draft, with the extra number its unit needs. */
-function toKnownAmount(index: number, draft: AmountDraft): KnownAmount {
-    const amount = Number(draft.value);
-
+function toKnownAmount(
+    index: number,
+    draft: AmountDraft,
+    amount: number
+): KnownAmount {
     if (draft.unit === "mL") {
         return { index, amount, unit: "mL", density: toNumber(draft.aux.mL) };
     }
@@ -153,14 +157,31 @@ export function useStoichiometry() {
     }>(() => {
         if (!parsed.balanced) return { result: null, error: "" };
 
-        const known: KnownAmount[] = parsed.species.flatMap((row) => {
+        // Blank means "not provided"; a typed zero is dropped by the core.
+        const typed = parsed.species.flatMap((row) => {
             const draft = drafts[draftKey(parsed.signature, row.index)];
 
-            // Blank means "not provided"; a typed zero is dropped by the core.
-            return draft && draft.value.trim() !== ""
-                ? [toKnownAmount(row.index, draft)]
-                : [];
+            if (!draft || draft.value.trim() === "") return [];
+
+            return [
+                { row, draft, amount: readNumber(draft.value) },
+            ];
         });
+
+        // Typed text that is not a number gets its own message.
+        const bad = typed.find((entry) => entry.amount === null);
+
+        if (bad) {
+            return {
+                result: null,
+                error: `Enter the amount for ${bad.row.formula} as a number.`,
+            };
+        }
+
+        const known: KnownAmount[] = typed.map(({ row, draft, amount }) =>
+            // The check above guarantees a number; 0 is dropped by the core.
+            toKnownAmount(row.index, draft, amount ?? 0)
+        );
 
         // An untouched form is not an error; the card renders a prompt instead.
         if (known.length === 0) return { result: null, error: "" };

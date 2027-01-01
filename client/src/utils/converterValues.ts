@@ -37,6 +37,16 @@ export function readValue(text: string): number | null {
     return Number(normalised);
 }
 
+/** Typed text that is not a number yet, but more typing can finish it. */
+export function isPartialNumber(text: string): boolean {
+    const trimmed = text.trim();
+
+    if (!/^[+-]?\d*[.,]?\d*(?:[eE][+-]?\d*)?$/.test(trimmed)) return false;
+
+    // An exponent needs a mantissa digit first: "e" cannot become a number.
+    return !/[eE]/.test(trimmed) || /\d/.test(trimmed.split(/[eE]/)[0]);
+}
+
 /** Why a value cannot be used, or null when it can. */
 export function valueProblem(value: number, kind: ValueKind): string | null {
     if (!Number.isFinite(value)) return TOO_LARGE_MESSAGE;
